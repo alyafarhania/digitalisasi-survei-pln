@@ -1,6 +1,6 @@
 import { spans } from './rab'
 import { isTajam } from '../store'
-import { keGambar, petaAktif } from './petaOffline'
+import { keGambar, petaLatar } from './petaOffline'
 import { Sym, C_BARU, C_EKS, C_BONGKAR, colorOf, statusOf, equipSym, tiangSym, lineSymOf } from './symbols'
 
 // Lembar 1280 satuan: area gambar di kiri (0..RIGHT), panel legenda sempit di kanan (lebar PW, ±24%) seperti gambar contoh.
@@ -117,7 +117,7 @@ export function letakKotak(P, boxH, ex) {
 
 // Hitung seluruh tata letak gambar dari titik tagging (dipakai halaman Gambar dan pratinjau di halaman Peta)
 export function buatSkema(p) {
-  const pts = p.points, ptsB = p.pointsBongkar || [], po = petaAktif(p)
+  const pts = p.points, ptsB = p.pointsBongkar || [], po = petaLatar(p)
   // kedua jalur memakai satu skala/tata letak; jalur pembongkaran (ungu) digeser OFF_B ke atas jalur pemasangan (merah)
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length) // tinggi lembar mengikuti jumlah baris tabel
   const lay = layoutJalur([...pts, ...ptsB], po, HMIN + (nRow - TABEL_BARIS) * RH), P = lay.P.slice(0, pts.length)

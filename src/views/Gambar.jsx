@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useApp, isTajam } from '../store'
 import { Icon } from '../components/ui'
 import Empty from './Empty'
@@ -8,13 +8,21 @@ import { RIGHT, TABEL_BARIS, buatSkema, ringkasPasang } from '../lib/skema'
 import { GambarSvg } from '../lib/gambarSvg'
 import { gambarPng } from '../lib/gambarPng'
 import { exportExcel } from '../lib/exportExcel'
-import { petaAktif, useGambarPeta } from '../lib/petaOffline'
+import { petaLatar, useGambarPeta } from '../lib/petaOffline'
+import { pastikanPetaOtomatis, rencanaPeta } from '../lib/petaOtomatis'
 
 // F4 + F5 — gambar skematik mengikuti sheet GAMBAR di Excel (merah = baru, ungu tua = eksisting)
 function Inner({ go }) {
   const { active: p, update, markGuide } = useApp()
   const pts = p.points
-  const sk = buatSkema(p), { url: bgUrl } = useGambarPeta(petaAktif(p))
+  const sk = buatSkema(p), { url: bgUrl } = useGambarPeta(petaLatar(p))
+  // tanpa peta offline unggahan: latar dibuat otomatis dari peta online (tampilan Peta, bukan satelit) sesuai sebaran titik
+  const sigPeta = p.petaOffline?.aktif ? 'offline' : rencanaPeta(p)?.sig || '-'
+  useEffect(() => {
+    let hidup = true
+    pastikanPetaOtomatis(p).then(({ project, berubah }) => { if (hidup && berubah) update(p.id, (x) => ({ ...x, petaOtomatis: project.petaOtomatis })) }).catch(() => {})
+    return () => { hidup = false }
+  }, [p.id, sigPeta]) // eslint-disable-line react-hooks/exhaustive-deps
   const VW = RIGHT - 10, dekat = sk.dekat
   const svgRef = useRef(null), drag = useRef(null)
 

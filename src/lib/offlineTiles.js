@@ -17,14 +17,15 @@ export const putTile = (url, blob) => tx('readwrite', (s) => s.put(blob, url)).c
 export const countTiles = () => tx('readonly', (s) => s.count()).catch(() => 0)
 export const clearTiles = () => tx('readwrite', (s) => s.clear()).catch(() => null)
 
-// Dua tampilan peta: jalan (OpenStreetMap, gaya CARTO tanpa label) dan satelit (Esri World Imagery, tanpa label).
+// Dua tampilan peta: jalan (Esri Light Gray, tanpa label) dan satelit (Esri World Imagery, tanpa label).
 // maxNative = zoom tertinggi yang ada gambarnya; di atas itu gambar diperbesar saja (maxZoom).
 export const LAYERS = {
   // Peta jalan TANPA tulisan (tanpa nama jalan/tempat). Nama tempat hanya muncul pada hasil pencarian.
   // alt = sumber cadangan tanpa API key; dipakai otomatis bila sumber utama gagal dimuat
-  peta: { nama: 'Peta', url: (z, x, y) => `https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/${z}/${x}/${y}.png`, maxNative: 19, mb: 0.015,
-    alt: [(z, x, y) => `https://a.basemaps.cartocdn.com/light_nolabels/${z}/${x}/${y}.png`],
-    attr: '© OpenStreetMap contributors © CARTO' },
+  // CARTO sekarang mewajibkan API key (tile bertulis "API KEY REQUIRED"), jadi dipakai Esri Light Gray Canvas (tanpa label, tanpa key).
+  peta: { nama: 'Peta', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`, maxNative: 16, mb: 0.015,
+    alt: [(z, x, y) => `https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`],
+    attr: 'Tiles © Esri — Esri, DeLorme, NAVTEQ' },
   satelit: { nama: 'Satelit', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, maxNative: 19, mb: 0.03,
     alt: [(z, x, y) => `https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, (z, x, y) => `https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`],
     attr: 'Tiles © Esri — Esri, Maxar, Earthstar Geographics, dan komunitas GIS' },

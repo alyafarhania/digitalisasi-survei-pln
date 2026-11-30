@@ -44,7 +44,7 @@ Variabel `DATABASE_URL` mengatur koneksi database (default `postgres://pln:pln@l
 
 ## D. Struktur folder
 - `server/` API Express, `sql/schema.sql`, `scripts/import.js` (impor Excel)
-- `web/` aplikasi React (`src/pages` halaman, `src/components`, `src/lib`)
+- `src/` aplikasi Next.js (`views` halaman, `components`, `lib`); `app/` kerangka halaman (folder `web/` lama sudah dihapus)
 - `shared/` kode yang dipakai bersama: simbol, geometri, perhitungan RAB (`rab.js`)
 - `data/` tempat file Excel master
 
@@ -67,7 +67,7 @@ Variabel `DATABASE_URL` mengatur koneksi database (default `postgres://pln:pln@l
 ## Catatan revisi (peran, konstruksi ganda, peta offline, Excel)
 - **Peran:** hanya *Surveyor* (survei) dan *Asman/MULP* (finalisasi). Akun demo: `surveyor@pln.test`/`surveyor123`, `asman@pln.test`/`asman123`.
 - **Konstruksi:** satu titik dapat menyimpan banyak konstruksi baru (`point.konsBaru`), mis. konstruksi JTR pada tiang eksisting; dihitung di RAB sebagai Konstruksi Baru.
-- **Peta:** lapisan jalan memakai ubin CARTO *tanpa label* (periksa ketentuan penggunaan CARTO untuk pemakaian massal); nama tempat hanya muncul pada hasil pencarian. Marker mengecil saat zoom out.
+- **Peta:** lapisan jalan memakai ubin Esri Light Gray *tanpa label* tanpa API key (CARTO kini mewajibkan key; periksa ketentuan Esri untuk pemakaian massal); nama tempat hanya muncul pada hasil pencarian. Marker mengecil saat zoom out.
 - **Peta offline unggahan:** tombol *Unggah peta offline* di halaman Peta (gambar disimpan di IndexedDB perangkat; skala/koordinat disimpan di project). Atur lebar area atau kalibrasi 2 titik sebelum tagging.
 - **Excel:** sheet GAMBAR berisi bentuk asli Excel (DrawingML) yang dapat diedit; hanya latar peta, kompas, dan logo yang berupa gambar.
 

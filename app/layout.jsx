@@ -13,8 +13,8 @@ export const viewport = { width: 'device-width', initialScale: 1, viewportFit: '
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id">
-      <body>
+    <html lang="id" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         {/* Aplikasi ada di layout agar tidak di-mount ulang saat alamat berubah (state, sinkron, dan master tetap hidup) */}
         {/* tautan lama #/p/<kode>: kode diamankan sebelum router Next menghapus hash */}
         <script dangerouslySetInnerHTML={{ __html: "try{var m=/^#\\/p\\/([A-Za-z0-9_-]{8,32})/.exec(location.hash);if(m)sessionStorage.setItem('pln-legacy-kode',m[1])}catch(e){}" }} />

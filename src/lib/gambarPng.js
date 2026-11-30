@@ -2,13 +2,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GambarSvg, W } from './gambarSvg'
 import { buatSkema } from './skema'
-import { petaAktif, petaDataUrl } from './petaOffline'
+import { petaLatar, petaDataUrl } from './petaOffline'
+import { pastikanPetaOtomatis } from './petaOtomatis'
 
 const keData = async (u) => { const r = await fetch(u); const b = await r.blob(); return new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b) }) }
 
 // Markup SVG lembar penuh dengan logo, kompas, dan peta offline (latar) sebagai data URL — siap dijadikan PNG atau bentuk Excel.
-export async function svgUntukFile(p) {
-  const sk = buatSkema(p), po = petaAktif(p), bgUrl = po ? await petaDataUrl(po) : null
+export async function svgUntukFile(p0) {
+  const { project: p } = await pastikanPetaOtomatis(p0) // latar dari peta online bila tidak ada peta offline
+  const sk = buatSkema(p), po = petaLatar(p), bgUrl = po ? await petaDataUrl(po) : null
   let s = renderToStaticMarkup(createElement(GambarSvg, { p, sk, untukFile: true, bgUrl }))
   for (const u of ['/logo-pln.png', '/kompas.jpg']) s = s.split(u).join(await keData(u))
   return { markup: s, sk }

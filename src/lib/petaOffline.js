@@ -83,3 +83,5 @@ export async function petaDataUrl(po) {
 }
 // Peta offline yang dipakai pada project (aktif) — dasar untuk latar gambar
 export const petaAktif = (p) => (p?.petaOffline?.aktif ? p.petaOffline : null)
+// Latar gambar skematik: peta offline unggahan bila ada, jika tidak latar otomatis dari peta online (lihat petaOtomatis.js)
+export const petaLatar = (p) => petaAktif(p) || (p?.petaOtomatis?.aktif ? p.petaOtomatis : null)

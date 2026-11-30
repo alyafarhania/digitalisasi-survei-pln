@@ -1,0 +1,31 @@
+# Mode PENGEMBANGAN lewat Docker: kode di folder ini dipantau, jadi setiap kali file
+# disimpan (Ctrl+S) halaman di browser ikut berubah. TIDAK perlu --build lagi.
+#
+# Jalankan:  docker compose -f docker-compose.dev.yml up -d
+# Buka:      http://localhost:<HTTP_PORT>  (dari .env, bawaan 8080)
+# Berhenti:  docker compose -f docker-compose.dev.yml down
+# Lihat log: docker compose -f docker-compose.dev.yml logs -f
+#
+# Catatan: jalankan "docker compose down" dulu bila compose biasa masih aktif (port sama).
+# Start pertama agak lama karena npm install; setelah itu cepat.
+services:
+  dev:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- -H 0.0.0.0 -p 3000"
+    environment:
+      NEXT_PUBLIC_DATA_MODE: mock
+      NEXT_TELEMETRY_DISABLED: "1"
+      # pantau perubahan file dengan polling agar jalan di Docker Desktop (Windows)
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - .:/app
+      - dev_node_modules:/app/node_modules
+      - dev_next:/app/.next
+    ports:
+      - "${HTTP_PORT:-8080}:3000"
+
+volumes:
+  dev_node_modules:
+  dev_next:
