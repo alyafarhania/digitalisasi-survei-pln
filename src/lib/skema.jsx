@@ -86,7 +86,11 @@ export function letakKotak(P, boxH, ex) {
   for (let i = 0; i < P.length - 1; i++) segs.push([P[i], P[i + 1]])
   const lain = ex?.segs || []
   const obst = [...P.map((q) => ({ ...q, r: 20 })), ...(ex?.P || []).map((q) => ({ ...q, r: 20 }))]
-  for (const [a, b] of [...segs, ...lain]) obst.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: 34 })
+  for (const [a, b] of [...segs, ...lain]) {
+    // label jarak/jenis kabel tertulis di samping garis (bukan di atasnya): hindari kotak pada kedua sisi titik tengah segmen
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, nn = unit(-(b.y - a.y), b.x - a.x)
+    obst.push({ x: mx, y: my, r: 30 }, { x: mx + nn.x * 26, y: my + nn.y * 26, r: 26 }, { x: mx - nn.x * 26, y: my - nn.y * 26, r: 26 })
+  }
   const hit = (r, q, rad) => q.x > r.x - rad && q.x < r.x + r.w + rad && q.y > r.y - rad && q.y < r.y + r.h + rad
   for (let i = 0; i < P.length; i++) {
     const a = P[i - 1] || P[i], b = P[i + 1] || P[i]
@@ -106,7 +110,7 @@ export function letakKotak(P, boxH, ex) {
       let cost = 0
       if (r.x < 8 || r.x + r.w > RIGHT - 18 || r.y < 80) cost += 50
       for (const o of placed) if (r.x < o.x + o.w + 6 && r.x + r.w + 6 > o.x && r.y < o.y + o.h + 6 && r.y + r.h + 6 > o.y) cost += 100
-      for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += 60
+      for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += 45
       for (const [a2, b2] of [...segs, ...lain]) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 3)) { cost += 40; break } } }
       cost += c.d * 0.05 + Math.abs(c.u.x) * 12 // tanpa garis penghubung: kotak harus tepat di bawah/atas titiknya agar jelas milik siapa
       if (!best || cost < best.cost) best = { cost, cx, cy, r, u: c.u }

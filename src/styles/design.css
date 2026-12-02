@@ -385,9 +385,9 @@ fieldset.ro:disabled{opacity:.72}fieldset.ro:disabled .leaflet-container{cursor:
 .rbody.peta .pg-h .btn{height:34px;min-height:34px;font-size:12.5px;padding:0 12px}
 @media(min-width:1024px){
   .rbody.peta .rmain{padding:12px 20px calc(var(--foot) + 20px)}
-  .rbody.peta .rmain .split .rmap{height:clamp(500px,calc(100svh - var(--hdr) - var(--stepbar) - var(--foot) - 118px),1000px)}
+  .rbody.peta .rmain .split .rmap{height:clamp(300px,calc(100svh - var(--hdr) - var(--stepbar) - var(--foot) - 118px),1000px)}
 }
-@media(max-width:1023px){.rbody.peta .rmain .split .rmap{height:calc(100svh - var(--hdr) - var(--stepbar) - var(--foot) - 120px);min-height:420px}}
+@media(max-width:1023px){.rbody.peta .rmain .split .rmap{height:calc(100svh - var(--hdr) - var(--stepbar) - var(--foot) - 120px);min-height:300px}}
 /* centang & kotak panduan di halaman ini dikecilkan */
 .rbody.peta .gmark{width:15px;height:15px;border-radius:4px;border-width:1.5px;margin-top:2px}
 .rbody.peta .gmark svg{width:10px;height:10px}
