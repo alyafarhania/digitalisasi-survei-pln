@@ -35,7 +35,7 @@ export async function exportExcel(p, opsi = {}) {
   // ===== GAMBAR: lembar gambar (area gambar + panel keterangan) sebagai bentuk Excel yang bisa diedit =====
   let conv = null; const ids = []
   try {
-    const { markup } = await svgUntukFile(p)
+    const { markup } = await svgUntukFile(p, { lurus: true })
     conv = svgToDrawing(markup)
     const lebar = Math.ceil(conv.lebar / 64), nRow = Math.ceil(conv.tinggi / 20) + 1
     for (const im of conv.images) {

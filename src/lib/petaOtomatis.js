@@ -2,7 +2,7 @@
 // Gambar dirakit dari tile peta menutupi area semua titik (+ ruang di sekelilingnya), disimpan di IndexedDB
 // (sama seperti peta offline) dan metadatanya di project.petaOtomatis = { id, w, h, widthM, center, sig, aktif: true }.
 // Dengan begitu tata letak gambar, PNG, dan Excel memakai jalur latar yang sama dengan peta offline unggahan.
-import { LAYERS, getTile, putTile } from './offlineTiles'
+import { LAYERS, getTile, putTile, LATAR_GAMBAR } from './offlineTiles'
 import { petaPut, petaGet } from './petaOffline'
 
 const M_LAT = 110574, M_LNG = 111320, KELILING = 40075016.686
@@ -74,19 +74,13 @@ async function ambilJalan(s, w, n, e) {
   return null // jalan tidak bisa diambil: latar tetap peta dasar saja
 }
 function gambarJalan(g, jalan, z, x0, y0, k, W) {
-  const sk = W / 1500, garis = (lebar, warna) => {
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = warna
-    for (const way of jalan) {
-      const kl = KELAS[String(way.tags.highway).replace('_link', '')]; if (!kl) continue
-      g.lineWidth = lebar(kl[0]) * sk; g.beginPath()
-      way.geometry.forEach((q, i) => { const px = (gx(q.lon, z) - x0) * k, py = (gy(q.lat, z) - y0) * k; i ? g.lineTo(px, py) : g.moveTo(px, py) })
-      if (g.lineWidth > 0) g.stroke()
-    }
-  }
-  garis((l) => l + 2.4, '#8D979F') // tepi jalan
-  for (const way of jalan) { /* isi digambar per kelas agar warna sesuai */
+  // Hanya jalan: satu warna abu-abu, lebar mengikuti kelas jalan, tanpa tepi/nama/gedung -> persimpangan menyatu rapi
+  const sk = W / 1500
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#BEC5CE'
+  const urut = [...jalan].sort((a, b) => (KELAS[String(a.tags.highway).replace('_link', '')]?.[0] || 0) - (KELAS[String(b.tags.highway).replace('_link', '')]?.[0] || 0))
+  for (const way of urut) {
     const kl = KELAS[String(way.tags.highway).replace('_link', '')]; if (!kl) continue
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = kl[1]; g.lineWidth = kl[0] * sk; g.beginPath()
+    g.lineWidth = (kl[0] + 2) * sk * 1.1; g.beginPath()
     way.geometry.forEach((q, i) => { const px = (gx(q.lon, z) - x0) * k, py = (gy(q.lat, z) - y0) * k; i ? g.lineTo(px, py) : g.moveTo(px, py) })
     g.stroke()
   }
@@ -94,7 +88,7 @@ function gambarJalan(g, jalan, z, x0, y0, k, W) {
 
 // Rakit gambar latar. Mengembalikan { blob, w, h } atau null bila tile tidak bisa dimuat (offline & belum tersimpan).
 export async function rakitGambar(rc) {
-  const LY = LAYERS.peta, z = rc.z, n = 2 ** z
+  const LY = LATAR_GAMBAR, z = rc.z, n = 2 ** z
   const { dLat, dLng } = batas(rc.center, rc.widthM, ASPEK * 1000, 1000)
   const x0 = gx(rc.center.lng - dLng, z), x1 = gx(rc.center.lng + dLng, z), y0 = gy(rc.center.lat + dLat, z), y1 = gy(rc.center.lat - dLat, z)
   const sw = x1 - x0, sh = y1 - y0
@@ -102,18 +96,23 @@ export async function rakitGambar(rc) {
   const W = Math.round(sw * k), H = Math.round(sh * k)
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d'); g.fillStyle = '#F3F3F1'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'
-  const tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x1 - 1e-6) / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor((y1 - 1e-6) / 256)
-  const jobs = []
-  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-    if (ty < 0 || ty >= n) continue
-    const tw = ((tx % n) + n) % n
-    jobs.push(ambilTile(LY.url(z, tw, ty)).then((b) => createImageBitmap(b)).then((bmp) => g.drawImage(bmp, (tx * 256 - x0) * k, (ty * 256 - y0) * k, 256 * k, 256 * k)).then(() => 1, () => 0))
-  }
-  const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0)
-  if (!ok) return null
   const jalan = await ambilJalan(rc.center.lat - dLat, rc.center.lng - dLng, rc.center.lat + dLat, rc.center.lng + dLng).catch(() => null)
-  if (jalan?.length) gambarJalan(g, jalan, z, x0, y0, k, W)
-  g.font = '12px Arial'; g.fillStyle = 'rgba(0,0,0,.55)'; g.textAlign = 'right'; g.fillText(LY.attr + ' · Jalan © OpenStreetMap contributors', W - 6, H - 6)
+  if (jalan?.length) {
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H) // jalan saja di atas putih
+    gambarJalan(g, jalan, z, x0, y0, k, W)
+  } else {
+    // cadangan: jalan tidak bisa diambil -> peta dasar
+    const tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x1 - 1e-6) / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor((y1 - 1e-6) / 256)
+    const jobs = []
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (ty < 0 || ty >= n) continue
+      const tw = ((tx % n) + n) % n
+      jobs.push(ambilTile(LY.url(z, tw, ty)).then((b) => createImageBitmap(b)).then((bmp) => g.drawImage(bmp, (tx * 256 - x0) * k, (ty * 256 - y0) * k, 256 * k, 256 * k)).then(() => 1, () => 0))
+    }
+    const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0)
+    if (!ok) return null
+  }
+  g.font = '12px Arial'; g.fillStyle = 'rgba(0,0,0,.55)'; g.textAlign = 'right'; g.fillText(jalan?.length ? 'Jalan © OpenStreetMap contributors' : LY.attr, W - 6, H - 6)
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
   return blob ? { blob, w: W, h: H } : null
 }

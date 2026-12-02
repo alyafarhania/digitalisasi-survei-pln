@@ -4,7 +4,7 @@ import { RIGHT, PW, TABEL_BARIS, RH, buatSkema, SkemaIsi, ringkasPasang } from '
 export const W = 1280, VW = RIGHT - 10
 // Dua jalur pada legenda: pemasangan konstruksi baru (merah) dan pembongkaran konstruksi lama (ungu)
 export const JALUR_LEGEND = [['Jalur Pasang (Merah)', C_BARU], ['Jalur Bongkar (Ungu)', C_BONGKAR]]
-const LH = 14 // tinggi baris legenda
+const LH = 13 // tinggi baris legenda
 const potong = (t = '', n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 
 // Seluruh lembar gambar (area gambar + panel kanan). untukFile = true: lebar penuh 1280 agar panel kanan ikut (PNG / Excel).
@@ -14,15 +14,18 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
   const { pasang, bongkar } = ringkasPasang(p)
   const nRow = Math.max(TABEL_BARIS, pasang.length, bongkar.length)
   // posisi vertikal panel kanan (urut dari atas); blok bawah (keterangan, judul, tanda tangan) menempel ke dasar lembar
-  const yLeg = 52, nLeg = LEGEND.length + JALUR_LEGEND.length
-  const yBP = yLeg + 16 + nLeg * LH + 20, yRow = yBP + 18, yBawah = H - 176
+  const adaUngu = (p.pointsBongkar || []).length > 0 || bongkar.length > 0
+  const jalurLeg = adaUngu ? JALUR_LEGEND : JALUR_LEGEND.slice(0, 1)
+  const yLeg = 52, nLeg = LEGEND.length + jalurLeg.length
+  const yBP = yLeg + 16 + nLeg * LH + 20, yRow = yBP + 28, yBawah = H - 176
   const half = PW / 2
   const first = pts[0] || (p.pointsBongkar || [])[0]
   return (
     <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${untukFile ? W : VW} ${H}`} {...(untukFile ? { width: W, height: H } : { style: { width: '100%', minWidth: 640, display: 'block' } })} fontFamily="Calibri, Arial, sans-serif" onPointerMove={onMove} onPointerUp={onUp}>
               <rect width={W} height={H} fill="#fff" />
               {sk.bg && bgUrl && <g data-xl="Peta offline (latar)"><image href={bgUrl} x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} preserveAspectRatio="none" /><rect x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} fill="none" stroke="#9AA5B1" strokeWidth="0.8" /></g>}
-              <rect x="3" y="3" width={W - 6} height={H - 6} fill="none" stroke="#222" strokeWidth="1.5" />
+              <rect x="3" y="3" width={RIGHT + PW - 3} height={H - 6} fill="none" stroke="#222" strokeWidth="1.5" />
+              <line x1={RIGHT} y1="3" x2={RIGHT} y2={H - 3} stroke="#222" strokeWidth="1.5" />
               <image href="/kompas.jpg" x="10" y="10" width="62" height="64" />
               {first && <text x={VW / 2} y="36" textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
@@ -39,32 +42,37 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
                 {LEGEND.map(([nama, t], i) => (
                   <g key={t} data-xl={`Legenda ${nama}`} transform={`translate(${RIGHT},${yLeg + 16 + i * LH})`}>
                     <rect width={PW} height={LH} fill="#fff" stroke="#222" strokeWidth="0.7" />
-                    <text x="14" y="10.5" textAnchor="middle" fontSize="10">{i + 1}</text><text x="103" y="10.5" textAnchor="middle" fontSize="10">{nama}</text>
+                    <line x1="28" x2="28" y2={LH} stroke="#222" strokeWidth="0.5" /><line x1="178" x2="178" y2={LH} stroke="#222" strokeWidth="0.5" /><line x1="244" x2="244" y2={LH} stroke="#222" strokeWidth="0.5" />
+                    <text x="14" y="10" textAnchor="middle" fontSize="10">{i + 1}</text><text x="103" y="10.5" textAnchor="middle" fontSize="10">{nama}</text>
                     <Sym t={t} s="baru" x={211} y={LH / 2} k={0.62} n={`Simbol ${nama} (baru)`} /><Sym t={t} s="eksisting" x={277} y={LH / 2} k={0.62} n={`Simbol ${nama} (eksisting)`} />
                   </g>
                 ))}
-                {JALUR_LEGEND.map(([nama, warna], j) => {
+                {jalurLeg.map(([nama, warna], j) => {
                   const i = LEGEND.length + j
                   return (
                     <g key={nama} data-xl={`Legenda ${nama}`} transform={`translate(${RIGHT},${yLeg + 16 + i * LH})`}>
                       <rect width={PW} height={LH} fill="#fff" stroke="#222" strokeWidth="0.7" />
-                      <text x="14" y="10.5" textAnchor="middle" fontSize="10">{i + 1}</text><text x="103" y="10.5" textAnchor="middle" fontSize="10">{nama}</text>
-                      <line data-xl={`Garis ${nama}`} x1="214" y1={LH / 2} x2="274" y2={LH / 2} stroke={warna} strokeWidth="2.4" />
+                      <line x1="28" x2="28" y2={LH} stroke="#222" strokeWidth="0.5" /><line x1="178" x2="178" y2={LH} stroke="#222" strokeWidth="0.5" />
+                      <text x="14" y="10" textAnchor="middle" fontSize="10">{i + 1}</text><text x="103" y="10.5" textAnchor="middle" fontSize="10">{nama}</text>
+                      <line data-xl={`Garis ${nama}`} x1="190" y1={LH / 2} x2="290" y2={LH / 2} stroke={warna} strokeWidth="2.4" />
                     </g>
                   )
                 })}
                 <text x={RIGHT + 4} y={yBP - 4} fontWeight="700" fontSize="11">Bongkar Pasang Konstruksi :</text>
-                <rect x={RIGHT} y={yBP} width={PW} height="18" fill="#fff" stroke="#222" />
-                <text x={RIGHT + half / 2} y={yBP + 13} textAnchor="middle" fontWeight="700" fill={C_BARU}>Pasang</text>
-                <text x={RIGHT + half * 1.5} y={yBP + 13} textAnchor="middle" fontWeight="700" fill={C_BONGKAR}>Bongkar</text>
+                <rect x={RIGHT} y={yBP} width={PW} height="28" fill="#E8F3FA" stroke="#222" />
+                <line x1={RIGHT + half} x2={RIGHT + half} y1={yBP} y2={yBP + 28} stroke="#222" />
+                <line x1={RIGHT} x2={RIGHT + PW} y1={yBP + 14} y2={yBP + 14} stroke="#222" strokeWidth="0.6" />
+                <text x={RIGHT + half / 2} y={yBP + 11} textAnchor="middle" fontWeight="700" fill={C_BARU}>Pasang</text>
+                <text x={RIGHT + half * 1.5} y={yBP + 11} textAnchor="middle" fontWeight="700" fill={C_BONGKAR}>Bongkar</text>
+                {[0, half].flatMap((o, k) => [['Kode', o + 5, 'start'], ['Sat', o + 100, 'middle'], ['Vol', o + half - 5, 'end']].map(([t, x, a]) => <text key={k + t} x={RIGHT + x} y={yBP + 25} textAnchor={a} fontSize="9.5" fontWeight="700" fill={k ? C_BONGKAR : C_BARU}>{t}</text>))}
                 {Array.from({ length: nRow }).map((_, i) => {
                   const a = pasang[i], b = bongkar[i]
                   return (
                     <g key={i} transform={`translate(${RIGHT},${yRow + i * RH})`}>
                       <rect width={PW} height={RH} fill="#fff" stroke="#222" strokeWidth="0.6" />
-                      <line x1={half} x2={half} y2={RH} stroke="#222" strokeWidth="0.8" />
-                      {a && <><text x="5" y="9.8" fontSize="9.5" fill={C_BARU}>{a.kode}</text><text x="92" y="9.8" fontSize="9.5" fill={C_BARU}>{a.sat}</text><text x={half - 5} y="9.8" fontSize="9.5" fill={C_BARU} textAnchor="end">{a.vol}</text></>}
-                      {b && <><text x={half + 5} y="9.8" fontSize="9.5" fill={C_BONGKAR}>{b.kode}</text><text x={half + 92} y="9.8" fontSize="9.5" fill={C_BONGKAR}>{b.sat}</text><text x={PW - 5} y="9.8" fontSize="9.5" fill={C_BONGKAR} textAnchor="end">{b.vol}</text></>}
+                      <line x1={half} x2={half} y2={RH} stroke="#222" strokeWidth="0.8" /><line x1="76" x2="76" y2={RH} stroke="#CBD2D9" strokeWidth="0.4" /><line x1="118" x2="118" y2={RH} stroke="#CBD2D9" strokeWidth="0.4" /><line x1={half + 76} x2={half + 76} y2={RH} stroke="#CBD2D9" strokeWidth="0.4" /><line x1={half + 118} x2={half + 118} y2={RH} stroke="#CBD2D9" strokeWidth="0.4" />
+                      {a && <><text x="5" y="9.8" fontSize="9.5" fill={C_BARU}>{a.kode}</text><text x="97" y="9.8" fontSize="9.5" fill={C_BARU} textAnchor="middle">{a.sat}</text><text x={half - 5} y="9.8" fontSize="9.5" fill={C_BARU} textAnchor="end">{a.vol}</text></>}
+                      {b && <><text x={half + 5} y="9.8" fontSize="9.5" fill={C_BONGKAR}>{b.kode}</text><text x={half + 97} y="9.8" fontSize="9.5" fill={C_BONGKAR} textAnchor="middle">{b.sat}</text><text x={PW - 5} y="9.8" fontSize="9.5" fill={C_BONGKAR} textAnchor="end">{b.vol}</text></>}
                     </g>
                   )
                 })}
@@ -73,14 +81,14 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
                 <text x={RIGHT + 5} y={yBawah + 21} fontSize="10">{potong(p.meta?.keterangan || '', 58)}</text>
                 <g transform={`translate(${RIGHT},${yBawah + 34})`}>
                   <rect width={PW} height="16" fill="#fff" stroke="#222" />
-                  <text x="6" y="12" fontSize="10.5">No. Gambar</text><text x="62" y="12" fontSize="10.5">{potong(p.meta?.noGambar || '', 20)}</text><text x={half + 12} y="12" fontSize="10.5">Skala</text><text x={half + 46} y="12" fontSize="10.5">{p.meta?.skala}</text>
-                  <rect y="16" width={PW} height="16" fill="#fff" stroke="#222" /><text x={half} y="28" textAnchor="middle" fontSize="10.5">Perihal: {potong(p.meta?.perihal || '', 40)}</text>
+                  <line x1={half} x2={half} y2="16" stroke="#222" /><text x="5" y="12" fontSize="10.5" fontWeight="700">No. Gambar</text><text x="64" y="12" fontSize="10.5">{potong(p.meta?.noGambar || '', 14)}</text><text x={half + 5} y="12" fontSize="10.5" fontWeight="700">Skala</text><text x={half + 40} y="12" fontSize="10.5">{p.meta?.skala}</text>
+                  <rect y="16" width={PW} height="16" fill="#fff" stroke="#222" /><text x="5" y="28" fontSize="10.5" fontWeight="700">Perihal</text><text x="64" y="28" fontSize="10.5">{potong(p.meta?.perihal || '', 34)}</text>
                   <rect y="32" width={PW} height="30" fill="#fff" stroke="#222" />
                   <text x={half} y="51" textAnchor="middle" fontWeight="700" fontSize="11" fill="#0B6AA6">{potong((p.jenis === 'Tambah Daya' ? 'TD ' : 'PB ') + (p.daya ? Math.round(p.daya / 1000 * 10) / 10 + ' KVA ' : '') + (p.nama || '').toUpperCase(), 50)}</text>
                   {[['Digambar', 'digambar'], ['Diperiksa', 'diperiksa'], ['Diketahui', 'diketahui'], ['Disetujui', 'disetujui']].map(([l, k], i) => (
                     <g key={k} transform={`translate(0,${62 + i * 14})`}>
                       <rect width={PW} height="14" fill="#fff" stroke="#222" strokeWidth="0.6" />
-                      <text x="78" y="10.5" fontSize="10" textAnchor="end">{l}</text><text x="86" y="10.5" fontSize="10">{p.meta?.[k]}</text>
+                      <line x1="64" x2="64" y2="14" stroke="#222" strokeWidth="0.6" /><text x="5" y="10.5" fontSize="10">{l}</text><text x="70" y="10.5" fontSize="10">{p.meta?.[k]}</text>
                     </g>
                   ))}
                 </g>

@@ -17,19 +17,20 @@ export const putTile = (url, blob) => tx('readwrite', (s) => s.put(blob, url)).c
 export const countTiles = () => tx('readonly', (s) => s.count()).catch(() => 0)
 export const clearTiles = () => tx('readwrite', (s) => s.clear()).catch(() => null)
 
-// Dua tampilan peta: jalan (Esri Light Gray, tanpa label) dan satelit (Esri World Imagery, tanpa label).
+// Dua tampilan peta: jalan (OpenStreetMap standar) dan satelit (Esri World Imagery, tanpa label).
 // maxNative = zoom tertinggi yang ada gambarnya; di atas itu gambar diperbesar saja (maxZoom).
 export const LAYERS = {
-  // Peta jalan TANPA tulisan (tanpa nama jalan/tempat). Nama tempat hanya muncul pada hasil pencarian.
+  // Peta jalan berwarna + bentuk bangunan (OpenStreetMap standar, tanpa API key). CARTO kini mewajibkan key (tile bertulis "API KEY REQUIRED").
   // alt = sumber cadangan tanpa API key; dipakai otomatis bila sumber utama gagal dimuat
-  // CARTO sekarang mewajibkan API key (tile bertulis "API KEY REQUIRED"), jadi dipakai Esri Light Gray Canvas (tanpa label, tanpa key).
-  peta: { nama: 'Peta', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`, maxNative: 16, mb: 0.015,
-    alt: [(z, x, y) => `https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`],
-    attr: 'Tiles © Esri — Esri, DeLorme, NAVTEQ' },
+  peta: { nama: 'Peta', url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, maxNative: 19, mb: 0.02,
+    alt: [(z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`],
+    attr: '© OpenStreetMap contributors' },
   satelit: { nama: 'Satelit', url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, maxNative: 19, mb: 0.03,
     alt: [(z, x, y) => `https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, (z, x, y) => `https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`],
     attr: 'Tiles © Esri — Esri, Maxar, Earthstar Geographics, dan komunitas GIS' },
 }
+// Peta dasar abu-abu TANPA nama untuk latar gambar skematik/Excel (jalan digambar sendiri di atasnya, lihat petaOtomatis.js)
+export const LATAR_GAMBAR = { url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`, maxNative: 16, attr: 'Tiles © Esri — Esri, DeLorme, NAVTEQ' }
 export const MAX_ZOOM = 21
 export const getLayerPref = () => { try { const v = localStorage.getItem('pln-layer'); return LAYERS[v] ? v : 'satelit' } catch { return 'satelit' } }
 export const setLayerPref = (v) => { try { localStorage.setItem('pln-layer', v) } catch { /* abaikan */ } }
