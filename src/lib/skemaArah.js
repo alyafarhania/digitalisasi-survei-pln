@@ -45,7 +45,12 @@ export function luruskanRantai(ref) {
 export function skemaArah(p) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const ref = pts.length >= 2 ? pts : ptsB.length >= 2 ? ptsB : null
-  let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: 2.5 } // 2.5 px per meter: ringkas, jarak antar titik tidak berlebihan
+  // skala px per meter: segmen terpendek diusahakan >= ±100 px agar kotak atribut muat tepat di bawah tiap titik (jalur pendek tidak jadi kecil),
+  // tetapi dibatasi 2.5..8 px/m agar jalur panjang tetap ringkas dan tidak diregangkan; layoutJalur tetap membatasi sesuai lebar kanvas
+  let minSeg = Infinity
+  for (let i = 1; i < pts.length; i++) if (!pts[i].awal) { const d = Math.hypot((pts[i].lng - pts[i - 1].lng) * 111320 * Math.cos((pts[i].lat * Math.PI) / 180), (pts[i].lat - pts[i - 1].lat) * 110574); if (d > 1) minSeg = Math.min(minSeg, d) }
+  const sc = Math.max(2.5, Math.min(8, Number.isFinite(minSeg) ? 100 / minSeg : 2.5))
+  let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: sc }
   let cross = p.crossings || []
   if (ref) {
     const { S, petakan } = luruskanRantai(ref)
