@@ -5,8 +5,8 @@ import { Sym, C_BARU, C_EKS, C_BONGKAR, colorOf, statusOf, equipSym, tiangSym, l
 
 // Lembar 1280 satuan: area gambar di kiri (0..RIGHT), panel legenda sempit di kanan (lebar PW, ±24%) seperti gambar contoh.
 // Tabel Pasang/Bongkar selalu TABEL_BARIS baris (mengikuti sheet GAMBAR pada Excel acuan: 35 baris).
-export const RIGHT = 960, PW = 310, TABEL_BARIS = 35, RH = 13, HMIN = 960
-export const WARN = '#FF8A00', BOX_W = 104, MX = 120, MY = 120
+export const RIGHT = 1320, PW = 310, TABEL_BARIS = 35, RH = 13, HMIN = 960
+export const WARN = '#FF8A00', BOX_W = 84, MX = 120, MY = 120
 // Jalur pembongkaran (ungu) digambar sejajar jalur pemasangan (merah), digeser OFF_B satuan gambar ke atas agar keduanya terlihat
 export const OFF_B = 22
 export const tiangCode = (p) => {
@@ -15,7 +15,7 @@ export const tiangCode = (p) => {
 }
 // Baris isi kotak keterangan. baru = true: konstruksi baru tambahan (digambar merah walau tiangnya eksisting).
 // bungkus teks panjang per kata (maks n huruf per baris) agar tidak terpotong
-const bungkus = (t, n = 16) => { const out = []; let cur = ''; for (const w of String(t).split(/\s+/)) { if (cur && (cur + ' ' + w).length > n) { out.push(cur); cur = w } else cur = cur ? cur + ' ' + w : w } if (cur) out.push(cur); return out }
+const bungkus = (t, n = 13) => { const out = []; let cur = ''; for (const w of String(t).split(/\s+/)) { if (cur && (cur + ' ' + w).length > n) { out.push(cur); cur = w } else cur = cur ? cur + ' ' + w : w } if (cur) out.push(cur); return out }
 export const boxRows = (p, bongkar, penuh) => {
   const l = []
   const alat = (b) => (penuh ? bungkus(p.peralatan).forEach((t) => l.push(b ? { t, bongkar: true } : { t })) : l.push({ t: p.peralatan.length > 15 ? p.peralatan.slice(0, 14) + '…' : p.peralatan, ...(b ? { bongkar: true } : {}) }))
@@ -70,7 +70,7 @@ export function layoutJalur(pts, po, hmin = HMIN, maxSc = Infinity) {
   const xs = m.map((q) => q.x), ys = m.map((q) => q.y)
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
   const spanX = Math.max(maxX - minX, 1), spanY = Math.max(maxY - minY, 1)
-  const MXL = maxSc < Infinity ? 50 : MX // gambar tanpa peta: tepi kiri/kanan lebih sempit agar jarak antar titik lebih lega
+  const MXL = maxSc < Infinity ? 70 : MX // gambar tanpa peta: tepi kiri/kanan lebih sempit agar jarak antar titik lebih lega
   const availW = RIGHT - 10 - 2 * MXL, HMAX = 1900
   const sc = Math.min(availW / spanX, (HMAX - 2 * MY) / spanY, maxSc) // maxSc: gambar tanpa peta dibuat ringkas, tidak diregangkan memenuhi lembar
   const H = Math.max(hmin, spanY * sc + 2 * MY)
@@ -131,8 +131,8 @@ export function buatSkema(p) {
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length) // tinggi lembar mengikuti jumlah baris tabel
   const lay = layoutJalur([...pts, ...ptsB], po, HMIN + (nRow - TABEL_BARIS) * RH, p.maxSc), P = lay.P.slice(0, pts.length).map((q, i) => ({ ...q, awal: !!pts[i].awal }))
   const PB = lay.P.slice(pts.length).map((q) => ({ x: q.x, y: q.y - (p.maxSc ? 36 : OFF_B) }))
-  const boxH = (i) => 24 + Math.max(1, boxLines(pts[i], false, true).length) * 14
-  const boxHB = (i) => 24 + Math.max(1, boxLines(ptsB[i], true, true).length) * 14
+  const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
+  const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
   const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
   const box = letakKotak(P, boxH, { gap: p.maxSc ? 16 : 6, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
   const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 16 : 6, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
@@ -202,8 +202,8 @@ function rantaiLurus(n, sp) {
 export function buatSkemaLurus(p) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length), hmin = HMIN + (nRow - TABEL_BARIS) * RH
-  const boxH = (i) => 24 + Math.max(1, boxLines(pts[i], false, true).length) * 14
-  const boxHB = (i) => 24 + Math.max(1, boxLines(ptsB[i], true, true).length) * 14
+  const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
+  const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
   const sp = spans(pts), spB = spans(ptsB)
   const R = rantaiLurus(pts.length, sp), B = rantaiLurus(ptsB.length, spB)
   const P = [], PB = [], box = [], boxB = [], via = [], viaB = []
@@ -320,9 +320,9 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     {eq && <Sym t={eq} s={st} x={ex} y={ey} k={1.2} n={`Simbol peralatan ${pt.nomor || `T${i + 1}`}`} />}
                     <g data-xl={`Keterangan ${pt.nomor || `T${i + 1}`}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                       <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
-                      <text x={BOX_W / 2} y="15" textAnchor="middle" fontSize="12.5" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>
-                      <line x1="0" y1="21" x2={BOX_W} y2="21" stroke={c} strokeWidth="0.8" />
-                      {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={34 + k * 14} textAnchor="middle" fontSize="12" fill={r.baru ? C_BARU : c}>{r.t}</text>)}
+                      <text x={BOX_W / 2} y="13.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>
+                      <line x1="0" y1="18" x2={BOX_W} y2="18" stroke={c} strokeWidth="0.8" />
+                      {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={29.5 + k * 11.5} textAnchor="middle" fontSize="9.5" fill={r.baru ? C_BARU : c}>{r.t}</text>)}
                     </g>
                   </g>
                 )
@@ -364,9 +364,9 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                         {eq && <Sym t={eq} s="bongkar" x={ex} y={ey} k={1.2} n={`Simbol peralatan bongkar ${nama}`} />}
                         <g data-xl={`Keterangan bongkar ${nama}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                           <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
-                          <text x={BOX_W / 2} y="15" textAnchor="middle" fontSize="12.5" fontWeight="700" fill={c}>{nama}</text>
-                          <line x1="0" y1="21" x2={BOX_W} y2="21" stroke={c} strokeWidth="0.8" />
-                          {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={34 + k * 14} textAnchor="middle" fontSize="12" fill={c}>{r.t}</text>)}
+                          <text x={BOX_W / 2} y="13.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill={c}>{nama}</text>
+                          <line x1="0" y1="18" x2={BOX_W} y2="18" stroke={c} strokeWidth="0.8" />
+                          {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={29.5 + k * 11.5} textAnchor="middle" fontSize="9.5" fill={c}>{r.t}</text>)}
                         </g>
                       </g>
                     )

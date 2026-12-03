@@ -1,13 +1,34 @@
 import { LEGEND, Sym, C_BARU, C_EKS, C_BONGKAR } from './symbols'
 import { RIGHT, PW, TABEL_BARIS, RH, buatSkema, SkemaIsi, ringkasPasang } from './skema'
 
-export const W = 1280, VW = RIGHT - 10
+export const W = RIGHT + PW, VW = RIGHT - 10
 // Dua jalur pada legenda: pemasangan konstruksi baru (merah) dan pembongkaran konstruksi lama (ungu)
 export const JALUR_LEGEND = [['Jalur Pasang (Merah)', C_BARU], ['Jalur Bongkar (Ungu)', C_BONGKAR]]
 const LH = 13 // tinggi baris legenda
+// Poligon jalan per jalur merah: garis tengah digeser ke sisi atas/kiri jalur, lebar LB, ujung rata (TIP = 0; isi > 0 untuk meruncing)
+const LB = 16, GESER = 14, TIP = 0 // TIP = 0: ujung jalan persegi panjang (rata), bukan bulat
+const miter = (n1, n2, h) => { const sx = n1.x + n2.x, sy = n1.y + n2.y, l = Math.hypot(sx, sy) || 1, ux = sx / l, uy = sy / l, d = Math.max(0.5, ux * n1.x + uy * n1.y); return { x: (ux * h) / d, y: (uy * h) / d } }
+export function jalanPoly(P, pts) {
+  const out = []
+  let st = 0
+  for (let i = 1; i <= P.length; i++) {
+    if (i < P.length && !pts[i]?.awal) continue
+    const B = P.slice(st, i); st = i
+    if (B.length < 2) continue
+    const dir = B.slice(1).map((b, k) => { const dx = b.x - B[k].x, dy = b.y - B[k].y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l } })
+    const nl = dir.map((d) => ({ x: d.y, y: -d.x })) // kiri arah jalan (layar y ke bawah)
+    const up = dir.map((d, k) => { let n = nl[k]; if (n.y > 0.01 || (Math.abs(n.y) <= 0.01 && n.x > 0)) n = { x: -n.x, y: -n.y }; return n })
+    const at = (arr, k, h) => (k === 0 ? { x: arr[0].x * h, y: arr[0].y * h } : k === arr.length ? { x: arr[k - 1].x * h, y: arr[k - 1].y * h } : miter(arr[k - 1], arr[k], h))
+    const c = B.map((q, k) => { const o = at(up, k, GESER); return { x: q.x + o.x, y: q.y + o.y } })
+    const L = c.map((q, k) => { const o = at(nl, k, LB / 2); return { x: q.x + o.x, y: q.y + o.y } }), R = c.map((q, k) => { const o = at(nl, k, -LB / 2); return { x: q.x + o.x, y: q.y + o.y } })
+    const d0 = dir[0], d1 = dir[dir.length - 1], e = c[c.length - 1]
+    out.push([...L, { x: e.x + d1.x * TIP, y: e.y + d1.y * TIP }, ...R.reverse(), { x: c[0].x - d0.x * TIP, y: c[0].y - d0.y * TIP }])
+  }
+  return out
+}
 const potong = (t = '', n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 
-// Seluruh lembar gambar (area gambar + panel kanan). untukFile = true: lebar penuh 1280 agar panel kanan ikut (PNG / Excel).
+// Seluruh lembar gambar (area gambar + panel kanan). untukFile = true: lebar penuh (RIGHT + PW) agar panel kanan ikut (PNG / Excel).
 // bgUrl = alamat/data URL gambar peta offline unggahan (latar gambar konstruksi), bila project memakainya.
 export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl }) {
   const sk = skIn || buatSkema(p), pts = p.points, H = sk.H
@@ -29,19 +50,10 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
               <image href="/kompas.jpg" x="10" y="10" width="62" height="64" />
               {first && <text x={VW / 2} y="36" textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
-              {sk.jalan && sk.P.length > 1 && (
-                // jalan berada di sisi atas/kiri jalur: titik tagging (tiang) ada di tepi depan jalan, bukan di dalamnya
-                <g data-xl="Jalan (latar)" stroke="#E4E7EB" strokeWidth="16" strokeLinecap="round">
-                  {sk.P.slice(1).map((b, i) => {
-                    if (sk.pts[i + 1]?.awal) return null
-                    const a = sk.P[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1
-                    let nx = -dy / l, ny = dx / l
-                    if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny }
-                    const o = 14
-                    return <line key={i} x1={a.x + nx * o} y1={a.y + ny * o} x2={b.x + nx * o} y2={b.y + ny * o} />
-                  })}
-                </g>
-              )}
+              {sk.jalan && sk.P.length > 1 && jalanPoly(sk.P, sk.pts).map((pts, i) => (
+                // jalan di sisi atas/kiri jalur (tiang di tepi depan jalan), ujung rata (persegi panjang), abu agak tua
+                <polygon key={i} data-xl="Jalan (latar)" points={pts.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} fill="#A6A6A6" stroke="none" />
+              ))}
               <SkemaIsi p={p} sk={sk} onDown={onDown} />
 
               {/* panel kanan: di luar viewBox layar, hanya ikut saat Unduh PNG / Excel */}

@@ -2,7 +2,7 @@ import { buatSkema } from './skema'
 
 // Tata letak "lurus berarah": jalur digambar tanpa peta, setiap segmen diluruskan ke arah mata angin terdekat
 // (U, TL, T, TG, S, BD, B, BL; utara di atas) dengan panjang asli dipertahankan, sehingga arah hadap tetap sesuai lapangan.
-const STEP = 45
+const STEP = 90 // 4 arah: U, T, S, B (ubah ke 45 untuk menambah arah diagonal)
 
 const meter = (q, o) => ({ x: (q.lng - o.lng) * o.kx, y: (q.lat - o.lat) * o.ky }) // x = timur, y = utara
 const kePeta = (m, o) => ({ lat: o.lat + m.y / o.ky, lng: o.lng + m.x / o.kx })
@@ -45,7 +45,7 @@ export function luruskanRantai(ref) {
 export function skemaArah(p) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const ref = pts.length >= 2 ? pts : ptsB.length >= 2 ? ptsB : null
-  let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: 3 } // 3 px per meter: ringkas, jarak antar titik tidak berlebihan
+  let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: 2.5 } // 2.5 px per meter: ringkas, jarak antar titik tidak berlebihan
   let cross = p.crossings || []
   if (ref) {
     const { S, petakan } = luruskanRantai(ref)

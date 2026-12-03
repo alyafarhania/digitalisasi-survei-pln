@@ -64,7 +64,7 @@ export async function exportExcel(p, opsi = {}) {
     ;[['A', 'NO'], ['B', 'URAIAN'], ['C', 'GOL'], ['D', 'SAT'], ['E', 'VOL'], ['F', 'HARGA\nSATUAN']].forEach(([c, t]) => hd(`${c}${H0}:${c}${H0 + 2}`, t))
     hd(`G${H0}:J${H0}`, 'BIAYA YANG DIPERLUKAN ( Rp )')
     ;[['G', 'MDU'], ['H', 'HARDWARE'], ['I', 'JASA'], ['J', 'JUMLAH']].forEach(([c, t]) => hd(`${c}${H0 + 1}:${c}${H0 + 2}`, t))
-    for (let rr = H0; rr <= H0 + 2; rr++) for (let c = 1; c <= 10; c++) r.getCell(rr, c).border = { top: rr === H0 ? med : undefined, bottom: rr === H0 + 2 ? med : undefined, left: c === 1 ? med : thin, right: c === 10 ? med : thin }
+    for (let rr = H0; rr <= H0 + 2; rr++) for (let c = 1; c <= 10; c++) r.getCell(rr, c).border = { top: rr === H0 ? med : thin, bottom: rr === H0 + 2 ? med : thin, left: c === 1 ? med : thin, right: c === 10 ? med : thin }
     const angka = '#,##0;-#,##0;;@'
     let row = H0 + 3
     const tulis = (v, o = {}) => {
@@ -73,7 +73,7 @@ export async function exportExcel(p, opsi = {}) {
       for (let c = 1; c <= 10; c++) {
         const cell = x.getCell(c)
         cell.font = o.bold ? FB : F
-        cell.border = { left: c === 1 ? med : thin, right: c === 10 ? med : thin }
+        cell.border = { top: thin, bottom: thin, left: c === 1 ? med : thin, right: c === 10 ? med : thin } // semua sel bergaris (kotak penuh)
         cell.alignment = { horizontal: c === 2 ? 'left' : 'center', vertical: 'middle' }
         if (c >= 6) cell.numFmt = angka
         if (c === 5) cell.numFmt = 'General'
