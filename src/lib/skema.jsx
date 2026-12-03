@@ -85,8 +85,8 @@ export function letakKotak(P, boxH, ex) {
   const placed = [...(ex?.placed || [])], out = [], G = ex?.gap ?? 6 // jarak minimum antar kotak
   const segs = []
   for (let i = 0; i < P.length - 1; i++) if (!P[i + 1].awal) segs.push([P[i], P[i + 1]])
-  const lain = ex?.segs || []
-  const obst = [...P.map((q) => ({ ...q, r: 20 })), ...(ex?.P || []).map((q) => ({ ...q, r: 20 }))]
+  const lain = ex?.segs || [], jln = ex?.jalan || []
+  const obst = [...P.map((q) => ({ ...q, r: 20 })), ...(ex?.P || []).map((q) => ({ ...q, r: 20 })), ...(ex?.cross || [])]
   for (const [a, b] of [...segs, ...lain]) {
     // label jarak/jenis kabel tertulis di samping garis (bukan di atasnya): hindari kotak pada kedua sisi titik tengah segmen
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, nn = unit(-(b.y - a.y), b.x - a.x)
@@ -114,6 +114,7 @@ export function letakKotak(P, boxH, ex) {
       for (const o of placed) if (r.x < o.x + o.w + G && r.x + r.w + G > o.x && r.y < o.y + o.h + G && r.y + r.h + G > o.y) cost += 100
       for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += 45
       for (const [a2, b2] of [...segs, ...lain]) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 3)) { cost += 40; break } } }
+      for (const [a2, b2] of jln) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 10)) { cost += 60; break } } } // jangan menutupi gambar jalan
       cost += c.d * 0.05 + Math.abs(c.u.x) * 12 // tanpa garis penghubung: kotak harus tepat di bawah/atas titiknya agar jelas milik siapa
       if (!best || cost < best.cost) best = { cost, cx, cy, r, u: c.u }
       if (cost < 3) break
@@ -134,12 +135,6 @@ export function buatSkema(p) {
   const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
   const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
   const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
-  const box = letakKotak(P, boxH, { gap: p.maxSc ? 16 : 6, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
-  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 16 : 6, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
-  const dekat = [
-    ...pts.map((_, i) => (i > 0 && !pts[i].awal && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
-    ...ptsB.map((_, i) => (i > 0 && Math.hypot(PB[i].x - PB[i - 1].x, PB[i].y - PB[i - 1].y) < 46 ? ptsB[i].nomor || `B${i + 1}` : null)),
-  ].filter(Boolean)
   const place = (c) => {
     let best = null
     for (let i = 1; i < pts.length; i++) {
@@ -154,6 +149,15 @@ export function buatSkema(p) {
     const A = P[best.i], B = P[best.i + 1]
     return { x: A.x + best.t * (B.x - A.x), y: A.y + best.t * (B.y - A.y), ang: (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI }
   }
+  const arah = !!p.maxSc // gambar lurus berarah: kotak menghindari gambar jalan dan simbol penyeberangan
+  const jalan = arah ? segsDari(P).map(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; let nx = dy / l, ny = -dx / l; if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny } return [{ x: a.x + nx * 14, y: a.y + ny * 14 }, { x: b.x + nx * 14, y: b.y + ny * 14 }] }) : []
+  const cross = arah ? (p.crossings || []).map((c) => { const q = place(c); return q ? { x: q.x, y: q.y, r: c.type === 'SUTT' ? 46 : 32 } : null }).filter(Boolean) : []
+  const box = letakKotak(P, boxH, { gap: p.maxSc ? 16 : 6, jalan, cross, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
+  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 16 : 6, jalan, cross, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
+  const dekat = [
+    ...pts.map((_, i) => (i > 0 && !pts[i].awal && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
+    ...ptsB.map((_, i) => (i > 0 && Math.hypot(PB[i].x - PB[i - 1].x, PB[i].y - PB[i - 1].y) < 46 ? ptsB[i].nomor || `B${i + 1}` : null)),
+  ].filter(Boolean)
   return { pts, P, H: lay.H, bg: lay.bg || null, box, boxH, dekat, sp: spans(pts), place, ptsB, PB, boxB, boxHB, spB: spans(ptsB), nRow }
 }
 
