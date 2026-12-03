@@ -57,7 +57,7 @@ const readable = (deg) => { let a = ((deg % 360) + 360) % 360; if (a > 180) a -=
 // Posisi titik pada gambar mengikuti koordinat asli (utara di atas), diskalakan agar muat di lembar.
 // Dengan peta offline unggahan (po), seluruh gambar peta diletakkan sebagai latar di area gambar dan titik diposisikan
 // tepat di atasnya (bg = kotak gambar latar pada lembar).
-export function layoutJalur(pts, po, hmin = HMIN) {
+export function layoutJalur(pts, po, hmin = HMIN, maxSc = Infinity) {
   if (po) {
     const x0 = 10, y0 = 80, AW = RIGHT - 10 - 2 * x0, HMAX_IMG = 1900 - y0 - 20
     const k = Math.min(AW / po.w, HMAX_IMG / po.h), iw = po.w * k, ih = po.h * k
@@ -70,10 +70,11 @@ export function layoutJalur(pts, po, hmin = HMIN) {
   const xs = m.map((q) => q.x), ys = m.map((q) => q.y)
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
   const spanX = Math.max(maxX - minX, 1), spanY = Math.max(maxY - minY, 1)
-  const availW = RIGHT - 10 - 2 * MX, HMAX = 1900
-  const sc = Math.min(availW / spanX, (HMAX - 2 * MY) / spanY)
+  const MXL = maxSc < Infinity ? 50 : MX // gambar tanpa peta: tepi kiri/kanan lebih sempit agar jarak antar titik lebih lega
+  const availW = RIGHT - 10 - 2 * MXL, HMAX = 1900
+  const sc = Math.min(availW / spanX, (HMAX - 2 * MY) / spanY, maxSc) // maxSc: gambar tanpa peta dibuat ringkas, tidak diregangkan memenuhi lembar
   const H = Math.max(hmin, spanY * sc + 2 * MY)
-  const ox = MX + (availW - spanX * sc) / 2 - minX * sc
+  const ox = MXL + (availW - spanX * sc) / 2 - minX * sc
   const oy = MY + (H - 2 * MY - spanY * sc) / 2 - minY * sc
   return { P: m.map((q) => ({ x: ox + q.x * sc, y: oy + q.y * sc })), H, s: sc }
 }
@@ -81,9 +82,9 @@ export function layoutJalur(pts, po, hmin = HMIN) {
 // Letakkan kotak keterangan di sisi yang tidak menabrak garis, titik, atau kotak lain.
 // ex = { P, placed, segs, up }: rintangan dari jalur lain (titik, kotak, garis) dan up = utamakan sisi atas (jalur ungu)
 export function letakKotak(P, boxH, ex) {
-  const placed = [...(ex?.placed || [])], out = []
+  const placed = [...(ex?.placed || [])], out = [], G = ex?.gap ?? 6 // jarak minimum antar kotak
   const segs = []
-  for (let i = 0; i < P.length - 1; i++) segs.push([P[i], P[i + 1]])
+  for (let i = 0; i < P.length - 1; i++) if (!P[i + 1].awal) segs.push([P[i], P[i + 1]])
   const lain = ex?.segs || []
   const obst = [...P.map((q) => ({ ...q, r: 20 })), ...(ex?.P || []).map((q) => ({ ...q, r: 20 }))]
   for (const [a, b] of [...segs, ...lain]) {
@@ -93,23 +94,24 @@ export function letakKotak(P, boxH, ex) {
   }
   const hit = (r, q, rad) => q.x > r.x - rad && q.x < r.x + r.w + rad && q.y > r.y - rad && q.y < r.y + r.h + rad
   for (let i = 0; i < P.length; i++) {
-    const a = P[i - 1] || P[i], b = P[i + 1] || P[i]
+    const ada1 = i > 0 && !P[i].awal, ada2 = i < P.length - 1 && !P[i + 1].awal // jalur merah terpisah: tidak melihat tetangga di jalur lain
+    const a = ada1 ? P[i - 1] : P[i], b = ada2 ? P[i + 1] : P[i]
     let d1 = unit(P[i].x - a.x, P[i].y - a.y), d2 = unit(b.x - P[i].x, b.y - P[i].y)
-    if (P.length === 1) d1 = d2 = { x: 1, y: 0 }
-    if (i === 0) d1 = d2
-    if (i === P.length - 1) d2 = d1
+    if (!ada1 && !ada2) d1 = d2 = { x: 1, y: 0 }
+    else if (!ada1) d1 = d2
+    else if (!ada2) d2 = d1
     let dir = unit(d1.x + d2.x, d1.y + d2.y); if (Math.hypot(d1.x + d2.x, d1.y + d2.y) < 0.2) dir = d1
     const n = { x: -dir.y, y: dir.x }
     const n0 = (n.y >= 0) !== !!ex?.up ? n : { x: -n.x, y: -n.y }  // utamakan sisi bawah (jalur ungu: sisi atas)
     const cand = []
-    for (const d0 of [16, 34, 58]) for (const u of [n0, { x: -n0.x, y: -n0.y }, rot(n0, 45), rot(n0, -45), rot({ x: -n0.x, y: -n0.y }, 45), rot({ x: -n0.x, y: -n0.y }, -45), rot(n0, 90), rot(n0, -90)]) cand.push({ u, d: d0 + Math.abs(u.x) * BOX_W / 2 + Math.abs(u.y) * boxH(i) / 2 })
+    for (const d0 of [16, 34, 58, 86, 120, 160]) for (const u of [n0, { x: -n0.x, y: -n0.y }, rot(n0, 45), rot(n0, -45), rot({ x: -n0.x, y: -n0.y }, 45), rot({ x: -n0.x, y: -n0.y }, -45), rot(n0, 90), rot(n0, -90)]) cand.push({ u, d: d0 + Math.abs(u.x) * BOX_W / 2 + Math.abs(u.y) * boxH(i) / 2 })
     let best = null
     for (const c of cand) {
       const cx = P[i].x + c.u.x * c.d, cy = P[i].y + c.u.y * c.d
       const r = { x: cx - BOX_W / 2, y: cy - boxH(i) / 2, w: BOX_W, h: boxH(i) }
       let cost = 0
       if (r.x < 8 || r.x + r.w > RIGHT - 18 || r.y < 80) cost += 50
-      for (const o of placed) if (r.x < o.x + o.w + 6 && r.x + r.w + 6 > o.x && r.y < o.y + o.h + 6 && r.y + r.h + 6 > o.y) cost += 100
+      for (const o of placed) if (r.x < o.x + o.w + G && r.x + r.w + G > o.x && r.y < o.y + o.h + G && r.y + r.h + G > o.y) cost += 100
       for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += 45
       for (const [a2, b2] of [...segs, ...lain]) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 3)) { cost += 40; break } } }
       cost += c.d * 0.05 + Math.abs(c.u.x) * 12 // tanpa garis penghubung: kotak harus tepat di bawah/atas titiknya agar jelas milik siapa
@@ -127,20 +129,21 @@ export function buatSkema(p) {
   const pts = p.points, ptsB = p.pointsBongkar || [], po = petaLatar(p)
   // kedua jalur memakai satu skala/tata letak; jalur pembongkaran (ungu) digeser OFF_B ke atas jalur pemasangan (merah)
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length) // tinggi lembar mengikuti jumlah baris tabel
-  const lay = layoutJalur([...pts, ...ptsB], po, HMIN + (nRow - TABEL_BARIS) * RH), P = lay.P.slice(0, pts.length)
-  const PB = lay.P.slice(pts.length).map((q) => ({ x: q.x, y: q.y - OFF_B }))
+  const lay = layoutJalur([...pts, ...ptsB], po, HMIN + (nRow - TABEL_BARIS) * RH, p.maxSc), P = lay.P.slice(0, pts.length).map((q, i) => ({ ...q, awal: !!pts[i].awal }))
+  const PB = lay.P.slice(pts.length).map((q) => ({ x: q.x, y: q.y - (p.maxSc ? 36 : OFF_B) }))
   const boxH = (i) => 24 + Math.max(1, boxLines(pts[i], false, true).length) * 14
   const boxHB = (i) => 24 + Math.max(1, boxLines(ptsB[i], true, true).length) * 14
-  const segsDari = (A) => A.slice(1).map((q, i) => [A[i], q])
-  const box = letakKotak(P, boxH, ptsB.length ? { P: PB, segs: segsDari(PB) } : undefined)
-  const boxB = ptsB.length ? letakKotak(PB, boxHB, { P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
+  const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
+  const box = letakKotak(P, boxH, { gap: p.maxSc ? 16 : 6, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
+  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 16 : 6, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
   const dekat = [
-    ...pts.map((_, i) => (i > 0 && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
+    ...pts.map((_, i) => (i > 0 && !pts[i].awal && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
     ...ptsB.map((_, i) => (i > 0 && Math.hypot(PB[i].x - PB[i - 1].x, PB[i].y - PB[i - 1].y) < 46 ? ptsB[i].nomor || `B${i + 1}` : null)),
   ].filter(Boolean)
   const place = (c) => {
     let best = null
     for (let i = 1; i < pts.length; i++) {
+      if (pts[i].awal) continue
       const a = pts[i - 1], b = pts[i]
       const den = (b.lng - a.lng) ** 2 + (b.lat - a.lat) ** 2 || 1
       const t = Math.max(0, Math.min(1, ((c.lng - a.lng) * (b.lng - a.lng) + (c.lat - a.lat) * (b.lat - a.lat)) / den))
@@ -279,7 +282,7 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
               {/* jalur: mengikuti posisi asli titik di peta */}
               {pts.map((pt, i) => {
                 const next = pts[i + 1]
-                if (next) {
+                if (next && !next.awal) {
                   const A = P[i], B = P[i + 1], vi = via[i], mx = vi ? vi[0].x + (vi[0].x > A.x ? -46 : 46) : (A.x + B.x) / 2, my = vi ? Math.min(B.y - 44, Math.max((A.y + B.y) / 2, A.y + 36 + boxH(i) + 30)) : (A.y + B.y) / 2
                   const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI, ra = vi ? 0 : readable(ang)
                   const len = Math.hypot(B.x - A.x, B.y - A.y)
@@ -298,7 +301,7 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                   )
                 }
                 // ujung jalur: panah searah segmen terakhir
-                const prev = P[i - 1] || { x: P[i].x - 1, y: P[i].y }
+                const prev = (!pt.awal && P[i - 1]) || { x: P[i].x - 1, y: P[i].y }
                 const ang = (Math.atan2(P[i].y - prev.y, P[i].x - prev.x) * 180) / Math.PI
                 return <polygon key={'a' + i} points="14,-5 34,0 14,5" fill={colorOf(pt.kondisi)} transform={`translate(${P[i].x},${P[i].y}) rotate(${ang})`} />
               })}

@@ -170,6 +170,7 @@ export default function MapView({ project, selected, onSelect, mode, running, on
       <Zoom />
       {areaCircle && <Circle center={[areaCircle.lat, areaCircle.lng]} radius={areaCircle.r} pathOptions={{ color: '#0B6AA6', weight: 1.5, dashArray: '6 6', fillOpacity: 0.05 }} />}
       {pts.slice(1).map((p, i) => {
+        if (p.awal) return null // awal jalur merah baru: tidak tersambung ke titik sebelumnya
         const warn = isTajam(project, p) || isTajam(project, pts[i])
         const c = colorOf(p.kondisi)
         return (

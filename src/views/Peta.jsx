@@ -14,6 +14,7 @@ function Inner({ go }) {
   const { active: project, update, online, markGuide } = useApp()
   const ro = !useAuth().canEdit(project)
   const [mode, setMode] = useState('titik')
+  const [jalurBaru, setJalurBaru] = useState(false) // titik merah berikutnya memulai jalur merah baru (terpisah)
   const [jalur, setJalur] = useState('baru') // jalur aktif: 'baru' = pemasangan (merah), 'bongkar' = pembongkaran (ungu)
   const [crossType, setCrossType] = useState('Jalan')
   const [running, setRunning] = useState(false)
@@ -42,7 +43,8 @@ function Inner({ go }) {
     const id = crypto.randomUUID(), b = jalur === 'bongkar'
     update(project.id, (p) => (b
       ? { ...p, pointsBongkar: [...(p.pointsBongkar || []), { id, lat: ll.lat, lng: ll.lng, nomor: `B${(p.pointsBongkar || []).length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Bongkar' }] }
-      : { ...p, points: [...p.points, { id, lat: ll.lat, lng: ll.lng, nomor: `T${p.points.length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Baru' }] }))
+      : { ...p, points: [...p.points, { id, lat: ll.lat, lng: ll.lng, nomor: `T${p.points.length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Baru', ...(jalurBaru && p.points.length ? { awal: true } : {}) }] }))
+    if (!b) setJalurBaru(false)
     setSelId(id)
   }
   const addCross = (ll) => {
@@ -126,7 +128,7 @@ function Inner({ go }) {
   }
   const modes = [['titik', 'pin', 'Titik'], ['silang', 'layers', 'Silang'], ['hapus', 'trash', 'Hapus']]
 
-  const panjangJalur = (arr) => arr.reduce((a, p, i) => a + (i ? Math.round(dist(arr[i - 1], p)) : 0), 0)
+  const panjangJalur = (arr) => arr.reduce((a, p, i) => a + (i && !p.awal ? Math.round(dist(arr[i - 1], p)) : 0), 0)
   const total = panjangJalur(project.points), totalB = panjangJalur(ptsB)
   const tajam = project.points.filter((p) => isTajam(project, p)).length
   const selectPoint = (id) => { setSelId(id); setJalur(ptsB.some((x) => x.id === id) ? 'bongkar' : 'baru'); window.innerWidth < 1024 && setTimeout(() => document.getElementById('atribut')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
@@ -155,6 +157,7 @@ function Inner({ go }) {
               <div className="mtools jalurbar" role="group" aria-label="Jalur tagging">
                 <button className={jalur === 'baru' ? 'on' : ''} onClick={() => setJalur('baru')} title="Jalur pemasangan konstruksi baru"><i className="dot" style={{ background: '#E31E24' }} />Pasang (merah)</button>
                 <button className={jalur === 'bongkar' ? 'on bongkar' : ''} onClick={() => setJalur('bongkar')} title="Jalur pembongkaran konstruksi lama"><i className="dot" style={{ background: '#9B30D9' }} />Bongkar (ungu)</button>
+                <button className={jalurBaru ? 'on' : ''} disabled={!project.points.length} onClick={() => { setJalur('baru'); setJalurBaru((v) => !v) }} title="Mulai jalur merah baru yang terpisah dari jalur merah sebelumnya (titik berikutnya tidak tersambung)"><i className="dot" style={{ background: '#E31E24' }} />+ Jalur merah baru</button>
               </div>
             </div>
             {kal && <div className="chip live">● Kalibrasi: ketuk {calPts.length === 0 ? 'titik pertama' : 'titik kedua'} di peta</div>}

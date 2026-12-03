@@ -2,7 +2,7 @@ import { dist } from './geo.js'
 
 const isMDU = (g) => g === 'MDU' || g === 'MDU-KD'
 export const kolomOf = (g) => (isMDU(g) ? 'mdu' : g === 'JASA' ? 'jasa' : 'hardware')
-export function spans(points) { return points.slice(1).map((p, i) => Math.round(dist(points[i], p))) }
+export function spans(points) { return points.slice(1).map((p, i) => (p.awal ? 0 : Math.round(dist(points[i], p)))) }
 
 /* Hitung RAB dari dokumen project.
    ctx = { getKons(kode, jalur) -> {items:[{u,s,v,hss,khs,gol}]}, tiang: {nama:{sat,hss,khs}}, konduktor: {nama:{sat,hss,khs}} }

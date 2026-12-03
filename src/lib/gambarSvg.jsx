@@ -29,6 +29,19 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
               <image href="/kompas.jpg" x="10" y="10" width="62" height="64" />
               {first && <text x={VW / 2} y="36" textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
+              {sk.jalan && sk.P.length > 1 && (
+                // jalan berada di sisi atas/kiri jalur: titik tagging (tiang) ada di tepi depan jalan, bukan di dalamnya
+                <g data-xl="Jalan (latar)" stroke="#E4E7EB" strokeWidth="16" strokeLinecap="round">
+                  {sk.P.slice(1).map((b, i) => {
+                    if (sk.pts[i + 1]?.awal) return null
+                    const a = sk.P[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1
+                    let nx = -dy / l, ny = dx / l
+                    if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny }
+                    const o = 14
+                    return <line key={i} x1={a.x + nx * o} y1={a.y + ny * o} x2={b.x + nx * o} y2={b.y + ny * o} />
+                  })}
+                </g>
+              )}
               <SkemaIsi p={p} sk={sk} onDown={onDown} />
 
               {/* panel kanan: di luar viewBox layar, hanya ikut saat Unduh PNG / Excel */}

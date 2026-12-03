@@ -30,7 +30,7 @@ function load() {
 // Hitung ulang sudut & kode otomatis. Kode yang diubah manual (kodeManual) tidak ditimpa.
 export function recompute(project) {
   const pts = project.points.map((p, i, a) => {
-    const sudut = deflection(a[i - 1], p, a[i + 1])
+    const sudut = deflection(p.awal ? undefined : a[i - 1], p, a[i + 1]?.awal ? undefined : a[i + 1]) // jalur merah baru (awal) tidak tersambung ke titik sebelumnya
     return { ...p, sudut, kode: pickKode(sudut, project.jalur) }
   })
   // jalur pembongkaran (ungu): rantai titik sendiri, hanya sudutnya yang dihitung (tidak ada konstruksi baru otomatis)
