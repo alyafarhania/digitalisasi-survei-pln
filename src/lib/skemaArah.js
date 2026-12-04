@@ -2,7 +2,7 @@ import { buatSkema } from './skema'
 
 // Tata letak "lurus berarah": jalur digambar tanpa peta, setiap segmen diluruskan ke arah mata angin terdekat
 // (U, TL, T, TG, S, BD, B, BL; utara di atas) dengan panjang asli dipertahankan, sehingga arah hadap tetap sesuai lapangan.
-const STEP = 90 // 4 arah: U, T, S, B (ubah ke 45 untuk menambah arah diagonal)
+const STEP = 45 // 8 arah: U, TL, T, TG, S, BD, B, BL (ubah ke 90 untuk hanya 4 arah)
 
 const meter = (q, o) => ({ x: (q.lng - o.lng) * o.kx, y: (q.lat - o.lat) * o.ky }) // x = timur, y = utara
 const kePeta = (m, o) => ({ lat: o.lat + m.y / o.ky, lng: o.lng + m.x / o.kx })
@@ -14,8 +14,13 @@ export function luruskanRantai(ref) {
   for (let i = 1; i < M.length; i++) {
     if (ref[i].awal) { S.push({ ...M[i] }); seg.push(null); continue } // jalur merah terpisah: mulai dari posisi aslinya
     const dx = M[i].x - M[i - 1].x, dy = M[i].y - M[i - 1].y, L = Math.hypot(dx, dy)
-    const th = (Math.round(((Math.atan2(dx, dy) * 180) / Math.PI) / STEP) * STEP * Math.PI) / 180
-    const u = { x: Math.sin(th), y: Math.cos(th) }
+    // pilih arah mata angin yang membuat titik hasil paling dekat ke titik aslinya (selisih tidak menumpuk), sehingga bentuk jalur tetap mengikuti peta
+    let u = null, best = Infinity
+    for (let k = 0; k < 360 / STEP; k++) {
+      const th = (k * STEP * Math.PI) / 180, c = { x: Math.sin(th), y: Math.cos(th) }
+      const e = Math.hypot(S[i - 1].x + c.x * L - M[i].x, S[i - 1].y + c.y * L - M[i].y)
+      if (e < best - 1e-9) { best = e; u = c }
+    }
     seg.push({ L, u })
     S.push({ x: S[i - 1].x + u.x * L, y: S[i - 1].y + u.y * L })
   }
@@ -45,11 +50,11 @@ export function luruskanRantai(ref) {
 export function skemaArah(p) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const ref = pts.length >= 2 ? pts : ptsB.length >= 2 ? ptsB : null
-  // skala px per meter: segmen terpendek diusahakan >= ±100 px agar kotak atribut muat tepat di bawah tiap titik (jalur pendek tidak jadi kecil),
+  // skala px per meter: segmen terpendek diusahakan >= ±120 px agar kotak atribut muat tepat di bawah tiap titik (jalur pendek tidak jadi kecil),
   // tetapi dibatasi 2.5..8 px/m agar jalur panjang tetap ringkas dan tidak diregangkan; layoutJalur tetap membatasi sesuai lebar kanvas
   let minSeg = Infinity
   for (let i = 1; i < pts.length; i++) if (!pts[i].awal) { const d = Math.hypot((pts[i].lng - pts[i - 1].lng) * 111320 * Math.cos((pts[i].lat * Math.PI) / 180), (pts[i].lat - pts[i - 1].lat) * 110574); if (d > 1) minSeg = Math.min(minSeg, d) }
-  const sc = Math.max(2.5, Math.min(8, Number.isFinite(minSeg) ? 100 / minSeg : 2.5))
+  const sc = Math.max(2.5, Math.min(9, Number.isFinite(minSeg) ? 120 / minSeg : 2.5))
   let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: sc }
   let cross = p.crossings || []
   if (ref) {

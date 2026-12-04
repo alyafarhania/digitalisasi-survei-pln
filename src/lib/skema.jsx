@@ -90,7 +90,7 @@ export function letakKotak(P, boxH, ex) {
   for (const [a, b] of [...segs, ...lain]) {
     // label jarak/jenis kabel tertulis di samping garis (bukan di atasnya): hindari kotak pada kedua sisi titik tengah segmen
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, nn = unit(-(b.y - a.y), b.x - a.x)
-    obst.push({ x: mx, y: my, r: 30 }, { x: mx + nn.x * 26, y: my + nn.y * 26, r: 26 }, { x: mx - nn.x * 26, y: my - nn.y * 26, r: 26 })
+    obst.push({ x: mx, y: my, r: 30, soft: !!ex?.gap }, { x: mx + nn.x * 26, y: my + nn.y * 26, r: 26, soft: !!ex?.gap }, { x: mx - nn.x * 26, y: my - nn.y * 26, r: 26, soft: !!ex?.gap })
   }
   const hit = (r, q, rad) => q.x > r.x - rad && q.x < r.x + r.w + rad && q.y > r.y - rad && q.y < r.y + r.h + rad
   for (let i = 0; i < P.length; i++) {
@@ -112,10 +112,10 @@ export function letakKotak(P, boxH, ex) {
       let cost = 0
       if (r.x < 8 || r.x + r.w > RIGHT - 18 || r.y < 80) cost += 50
       for (const o of placed) if (r.x < o.x + o.w + G && r.x + r.w + G > o.x && r.y < o.y + o.h + G && r.y + r.h + G > o.y) cost += 100
-      for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += 45
+      for (let j = 0; j < obst.length; j++) if (!(j === i) && hit(r, obst[j], obst[j].r)) cost += obst[j].soft ? 22 : 45
       for (const [a2, b2] of [...segs, ...lain]) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 3)) { cost += 40; break } } }
       for (const [a2, b2] of jln) { const len = Math.hypot(b2.x - a2.x, b2.y - a2.y), nS = Math.max(2, Math.ceil(len / 6)); for (let k = 0; k <= nS; k++) { const t = k / nS; if (hit(r, { x: a2.x + (b2.x - a2.x) * t, y: a2.y + (b2.y - a2.y) * t }, 10)) { cost += 60; break } } } // jangan menutupi gambar jalan
-      cost += c.d * 0.05 + Math.abs(c.u.x) * 12 // tanpa garis penghubung: kotak harus tepat di bawah/atas titiknya agar jelas milik siapa
+      cost += c.d * (ex?.gap ? 0.3 : 0.05) + Math.abs(c.u.x) * 12 // gambar lurus berarah: kotak harus dekat titiknya (tanpa garis penghubung) // tanpa garis penghubung: kotak harus tepat di bawah/atas titiknya agar jelas milik siapa
       if (!best || cost < best.cost) best = { cost, cx, cy, r, u: c.u }
       if (cost < 3) break
     }
@@ -131,7 +131,24 @@ export function buatSkema(p) {
   // kedua jalur memakai satu skala/tata letak; jalur pembongkaran (ungu) digeser OFF_B ke atas jalur pemasangan (merah)
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length) // tinggi lembar mengikuti jumlah baris tabel
   const lay = layoutJalur([...pts, ...ptsB], po, HMIN + (nRow - TABEL_BARIS) * RH, p.maxSc), P = lay.P.slice(0, pts.length).map((q, i) => ({ ...q, awal: !!pts[i].awal }))
-  const PB = lay.P.slice(pts.length).map((q) => ({ x: q.x, y: q.y - (p.maxSc ? 36 : OFF_B) }))
+  const PB = lay.P.slice(pts.length).map((q) => ({ x: q.x, y: q.y - (p.maxSc ? 0 : OFF_B) }))
+  if (p.maxSc) {
+    // gambar lurus berarah: ungu digeser tegak lurus jalur merah (sisi atas/kiri, seberang jalan) minimal JARAK_B, bukan sekadar ke atas,
+    // supaya pada segmen tegak label merah dan ungu tidak bertumpuk
+    const JARAK_B = 56
+    PB.forEach((q) => {
+      let best = null
+      for (let i = 1; i < P.length; i++) {
+        if (pts[i].awal) continue
+        const a = P[i - 1], b = P[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1
+        const t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)), cx = a.x + t * dx, cy = a.y + t * dy, d = Math.hypot(q.x - cx, q.y - cy)
+        if (!best || d < best.d) { const l = Math.sqrt(l2); let nx = dy / l, ny = -dx / l; if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny } best = { d, cx, cy, nx, ny } }
+      }
+      if (!best) { q.y -= OFF_B; return }
+      const sd = Math.max((q.x - best.cx) * best.nx + (q.y - best.cy) * best.ny, JARAK_B)
+      q.x = best.cx + best.nx * sd; q.y = best.cy + best.ny * sd
+    })
+  }
   const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
   const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
   const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
@@ -152,8 +169,8 @@ export function buatSkema(p) {
   const arah = !!p.maxSc // gambar lurus berarah: kotak menghindari gambar jalan dan simbol penyeberangan
   const jalan = arah ? segsDari(P).map(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; let nx = dy / l, ny = -dx / l; if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny } return [{ x: a.x + nx * 14, y: a.y + ny * 14 }, { x: b.x + nx * 14, y: b.y + ny * 14 }] }) : []
   const cross = arah ? (p.crossings || []).map((c) => { const q = place(c); return q ? { x: q.x, y: q.y, r: c.type === 'SUTT' ? 46 : 32 } : null }).filter(Boolean) : []
-  const box = letakKotak(P, boxH, { gap: p.maxSc ? 16 : 6, jalan, cross, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
-  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 16 : 6, jalan, cross, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
+  const box = letakKotak(P, boxH, { gap: p.maxSc ? 24 : 6, jalan, cross, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
+  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: p.maxSc ? 24 : 6, jalan, cross, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
   const dekat = [
     ...pts.map((_, i) => (i > 0 && !pts[i].awal && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
     ...ptsB.map((_, i) => (i > 0 && Math.hypot(PB[i].x - PB[i - 1].x, PB[i].y - PB[i - 1].y) < 46 ? ptsB[i].nomor || `B${i + 1}` : null)),
@@ -253,6 +270,7 @@ export function buatSkemaLurus(p) {
 // Isi gambar (penyeberangan + jalur + titik). onDown: seret kotak (halaman Gambar); onSelect/selId: sinkron dengan peta.
 export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
   const { pts, P, box, boxH, sp, place, ptsB = [], PB = [], boxB = [], boxHB, spB = [], placeL, lurus, via = [], viaB = [] } = sk
+  const labelB = lurus || sk.jalan // label jalur ungu di sisi yang menjauhi jalur merah
   const adaB = ptsB.length > 0 && !lurus // bila ada jalur ungu, label penghantar merah dipindah ke bawah garis
   return (
     <>
@@ -345,8 +363,8 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                         <g key={'bs' + i} data-xl={`Jalur bongkar ${nama} - ${next.nomor || `B${i + 2}`}`}>
                           <LineVia via={viaB[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
                           <g transform={`translate(${mx},${my}) rotate(${ra})`}>
-                            {len > 70 && <><text x="0" y={lurus ? 18 : -30} textAnchor="middle" fontSize="14" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={lurus ? 34 : -14} textAnchor="middle" fontSize="15" fill={C_BONGKAR}>{spB[i]} m</text></>}
-                            {len <= 70 && <text x="0" y={lurus ? 18 : -10} textAnchor="middle" fontSize="12" fill={C_BONGKAR}>{spB[i]} m</text>}
+                            {len > 70 && <><text x="0" y={labelB ? 18 : -30} textAnchor="middle" fontSize="14" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor="middle" fontSize="15" fill={C_BONGKAR}>{spB[i]} m</text></>}
+                            {len <= 70 && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="12" fill={C_BONGKAR}>{spB[i]} m</text>}
                           </g>
                         </g>
                       )
