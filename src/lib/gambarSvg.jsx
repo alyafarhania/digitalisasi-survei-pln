@@ -33,14 +33,15 @@ const potong = (t = '', n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl }) {
   const sk = skIn || buatSkema(p), pts = p.points, H = sk.H
   // tampilan web (bukan file): bingkai dipotong mengikuti isi gambar supaya jalur pendek tidak tampak kecil di kanvas lebar
-  let vb = `0 0 ${untukFile ? W : VW} ${H}`
+  let vb = `0 0 ${untukFile ? W : VW} ${H}`, vx = 0, vy = 0, vw = VW // vx/vy/vw: kotak pandang; kompas dan judul koordinat ikut menempel di sudutnya
   if (!untukFile && sk.jalan) {
     const xs = [], ys = []
     sk.P.forEach((q) => { xs.push(q.x); ys.push(q.y) }); (sk.PB || []).forEach((q) => { xs.push(q.x); ys.push(q.y) })
     sk.box.forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxH(i)) }); (sk.boxB || []).forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxHB(i)) })
-    const M = 50; let x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, y0 = Math.min(...ys) - M, y1 = Math.max(...ys) + M
+    const M = 50; let x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, y0 = Math.min(...ys) - 100, y1 = Math.max(...ys) + M // 100 di atas: ruang judul koordinat dan kompas
     const w = Math.max(x1 - x0, 900), h = Math.max(y1 - y0, 520), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
-    vb = `${Math.max(0, cx - w / 2).toFixed(0)} ${Math.max(0, cy - h / 2).toFixed(0)} ${Math.min(w, VW).toFixed(0)} ${Math.min(h, H).toFixed(0)}`
+    vx = Math.round(Math.max(0, cx - w / 2)); vy = Math.round(Math.max(0, cy - h / 2)); vw = Math.round(Math.min(w, VW))
+    vb = `${vx} ${vy} ${vw} ${Math.round(Math.min(h, H))}`
   }
   const { pasang, bongkar } = ringkasPasang(p)
   const nRow = Math.max(TABEL_BARIS, pasang.length, bongkar.length)
@@ -57,8 +58,8 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
               {sk.bg && bgUrl && <g data-xl="Peta offline (latar)"><image href={bgUrl} x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} preserveAspectRatio="none" /><rect x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} fill="none" stroke="#9AA5B1" strokeWidth="0.8" /></g>}
               <rect x="3" y="3" width={RIGHT + PW - 3} height={H - 6} fill="none" stroke="#222" strokeWidth="1.5" />
               <line x1={RIGHT} y1="3" x2={RIGHT} y2={H - 3} stroke="#222" strokeWidth="1.5" />
-              <image href="/kompas.jpg" x="10" y="10" width="62" height="64" />
-              {first && <text x={VW / 2} y="36" textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
+              <image href="/kompas.jpg" x={vx + 10} y={vy + 10} width="62" height="64" />
+              {first && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
               {sk.jalan && sk.P.length > 1 && jalanPoly(sk.P, sk.pts).map((pts, i) => (
                 // jalan di sisi atas/kiri jalur (tiang di tepi depan jalan), ujung rata (persegi panjang), abu agak tua
