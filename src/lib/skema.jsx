@@ -180,7 +180,7 @@ export function buatSkema(p) {
 }
 
 // ===== Tata letak "lurus rapi" (untuk export Excel): jalur horizontal, tikungan siku, kotak atribut sejajar tanpa garis penghubung =====
-export const LU = { XL: 100, XR: 880, GMIN: 160, GMAX: 320, K: 1.4, ELB: 64, OFFL: 130, OFFL_MIN: 84, TOP: 100 }
+export const LU = { XL: 100, XR: RIGHT - 110, GMIN: 160, GMAX: 320, K: 1.4, ELB: 64, OFFL: 140, OFFL_MIN: 106, TOP: 100 }
 // Garis segmen; bila via ada (tikungan U antar-baris) digambar sebagai jalur siku
 function LineVia({ via, x1, y1, x2, y2, ...r }) {
   if (!via) return <line x1={x1} y1={y1} x2={x2} y2={y2} {...r} />
@@ -200,40 +200,50 @@ function CrossLurus({ c, pos }) {
   }
   return (
     <g data-xl={`${c.type} ${c.label || ''}`.trim()}>
-      <rect x={pos.x - 12} y={pos.y - 38} width="24" height="76" fill={warna} />
-      <text x={pos.x} y={pos.y - 52} textAnchor="middle" fontSize="12" fill="#444">{nama}</text>
+      {pos.ang === 90
+        ? <><rect x={pos.x - 30} y={pos.y - 12} width="60" height="24" fill={warna} /><text x={pos.x - 36} y={pos.y + 4} textAnchor="end" fontSize="12" fill="#444">{nama}</text></>
+        : <><rect x={pos.x - 12} y={pos.y - (pos.pendek ? 30 : 38)} width="24" height={pos.pendek ? 60 : 76} fill={warna} /><text x={pos.x} y={pos.y - (pos.pendek ? 40 : 52)} textAnchor="middle" fontSize="12" fill="#444">{nama}</text></>}
     </g>
   )
 }
 
 // Susun satu rantai tiang menjadi baris-baris zig-zag: kanan, turun (tikungan siku di tepi), kiri, dst.
-function rantaiLurus(n, sp) {
+function rantaiLurus(n, sp, pts) {
   const X = [], baris = [], via = []
-  let dir = 1, cur = [0]; X[0] = LU.XL
+  // arah timur/barat tiap segmen dari data asli (sin bearing); null jika dominan utara/selatan
+  const ew = (i) => {
+    const a = pts?.[i - 1], b = pts?.[i]
+    if (!a || !b || b.awal) return null
+    const dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy = b.lat - a.lat, m = Math.hypot(dx, dy)
+    if (!m) return null
+    return Math.abs(dx / m) > 0.35 ? Math.sign(dx) : null
+  }
+  let dir = n > 1 && ew(1) === -1 ? -1 : 1, cur = [0]; X[0] = dir > 0 ? LU.XL : LU.XR
   for (let i = 1; i < n; i++) {
+    const w = ew(i), balik = w != null && w !== dir
     const gap = Math.min(LU.GMAX, Math.max(LU.GMIN, (Number(sp[i - 1]) || 0) * LU.K)), nx = X[i - 1] + dir * gap
-    if (dir > 0 ? nx > LU.XR : nx < LU.XL) { // baris penuh: tikung ke baris berikutnya di x yang sama
-      baris.push({ idx: cur, dir }); via[i - 1] = X[i - 1] + dir * LU.ELB; X[i] = X[i - 1]; dir = -dir; cur = [i]
+    if (balik || (dir > 0 ? nx > LU.XR : nx < LU.XL)) { // belok balik arah / baris penuh: tikung ke baris berikutnya di x yang sama
+      baris.push({ idx: cur, dir }); via[i - 1] = X[i - 1] + dir * LU.ELB; X[i] = X[i - 1]; dir = balik ? w : -dir; cur = [i]
     } else { X[i] = nx; cur.push(i) }
   }
   if (n) baris.push({ idx: cur, dir })
-  if (baris.length === 1 && n > 1) { const k = Math.min(1.5, (LU.XR - LU.XL) / (X[n - 1] - LU.XL)); if (k > 1) for (let i = 0; i < n; i++) X[i] = LU.XL + (X[i] - LU.XL) * k } // satu baris: sebar proporsional ke lebar gambar
+  if (baris.length === 1 && n > 1) { const x0 = X[0], k = Math.min(1.5, (LU.XR - LU.XL) / Math.abs(X[n - 1] - x0)); if (k > 1) for (let i = 0; i < n; i++) X[i] = x0 + (X[i] - x0) * k } // satu baris: sebar proporsional ke lebar gambar
   return { X, baris, via }
 }
 
-export function buatSkemaLurus(p) {
+export function buatSkemaLurus(p, topAwal) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length), hmin = HMIN + (nRow - TABEL_BARIS) * RH
   const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
   const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
   const sp = spans(pts), spB = spans(ptsB)
-  const R = rantaiLurus(pts.length, sp), B = rantaiLurus(ptsB.length, spB)
+  const R = rantaiLurus(pts.length, sp, pts), B = rantaiLurus(ptsB.length, spB, ptsB)
   const P = [], PB = [], box = [], boxB = [], via = [], viaB = []
   // jarak vertikal merah-ungu mengikuti kedekatan di peta: berdekatan di peta -> berdekatan di gambar (min. cukup untuk label jarak)
   const jarakM = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lng - b.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180))
   const dekatRata = ptsB.length && pts.length ? ptsB.reduce((t, b) => t + Math.min(...pts.map((r) => jarakM(r, b))), 0) / ptsB.length : 0
   const offl = Math.round(Math.max(LU.OFFL_MIN, Math.min(LU.OFFL, LU.OFFL_MIN + dekatRata * 1.2)))
-  let top = LU.TOP
+  let top = topAwal ?? LU.TOP
   const nBand = Math.max(R.baris.length, B.baris.length, 1)
   for (let k = 0; k < nBand; k++) {
     const rr = R.baris[k], bb = B.baris[k]
@@ -277,8 +287,8 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
     <>
               {/* penyeberangan */}
               {p.crossings.map((c) => {
-                const pos = (lurus ? placeL : place)(c); if (!pos) return null
-                if (lurus) return <CrossLurus key={c.id} c={c} pos={pos} />
+                const pos = (lurus || sk.siku ? placeL : place)(c); if (!pos) return null
+                if (lurus || sk.siku) return <CrossLurus key={c.id} c={c} pos={pos} />
                 const R = (lx, ly) => { const r = (pos.ang * Math.PI) / 180; return { x: pos.x + lx * Math.cos(r) - ly * Math.sin(r), y: pos.y + lx * Math.sin(r) + ly * Math.cos(r) } }
                 if (c.type === 'SUTT') {
                   const t = R(-50, -78), h = R(100, -4)
@@ -316,15 +326,17 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     const rr = (ra * Math.PI) / 180, jauh = -Math.sin(rr) * nx + Math.cos(rr) * ny <= 0 ? 1 : -1
                     yT = jauh > 0 ? 18 : -10; yD = jauh > 0 ? 34 : -26; yS = jauh > 0 ? 16 : -8
                   }
+                  let anc = 'middle', mx2 = mx, my2 = my, ra2 = ra
+                  if (sk.siku && Math.abs(B.x - A.x) < 1) { anc = 'start'; mx2 = A.x + 12; my2 = (A.y + B.y) / 2; ra2 = 0; yT = -2; yD = 16 } // segmen tegak: label di kanan garis (jalan di kiri)
                   const warn = isTajam(p, next) || isTajam(p, pt)
                   const c = warn ? WARN : colorOf(next.kondisi), ls = lineSymOf(next.konduktor)
                   return (
                     <g key={'s' + i} data-xl={`Jalur ${pt.nomor || `T${i + 1}`} - ${next.nomor || `T${i + 2}`}`}>
                       <LineVia via={via[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={next.kondisi === 'Bongkar' ? '2 6' : ls === 'jtm1' ? '8 5' : ''} />
-                      <g transform={`translate(${mx},${my}) rotate(${ra})`}>
+                      <g transform={`translate(${mx2},${my2}) rotate(${ra2})`}>
                         {(ls === 'jtr1' || ls === 'jtr3') && len > 60 && [-14, 0, 14].map((o) => <line key={o} x1={o - 3} y1={5} x2={o + 3} y2={-5} stroke={c} strokeWidth="1.5" />)}
-                        {len > 70 && <><text x="0" y={yT} textAnchor="middle" fontSize="14" fill={c}>{shortKond(next.konduktor)}</text>
-                        <text x="0" y={yD} textAnchor="middle" fontSize="15" fill={c}>{sp[i]} m</text></>}
+                        {len > 70 && <><text x="0" y={yT} textAnchor={anc} fontSize="14" fill={c}>{shortKond(next.konduktor)}</text>
+                        <text x="0" y={yD} textAnchor={anc} fontSize="15" fill={c}>{sp[i]} m</text></>}
                         {len <= 70 && <text x="0" y={yS} textAnchor="middle" fontSize="12" fill={c}>{sp[i]} m</text>}
                       </g>
                     </g>
@@ -369,10 +381,12 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                       const len = Math.hypot(B.x - A.x, B.y - A.y), ls = lineSymOf(next.konduktor)
                       return (
                         <g key={'bs' + i} data-xl={`Jalur bongkar ${nama} - ${next.nomor || `B${i + 2}`}`}>
-                          <LineVia via={viaB[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
-                          <g transform={`translate(${mx},${my}) rotate(${ra})`}>
-                            {len > 70 && <><text x="0" y={labelB ? 18 : -30} textAnchor="middle" fontSize="14" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor="middle" fontSize="15" fill={C_BONGKAR}>{spB[i]} m</text></>}
-                            {len <= 70 && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="12" fill={C_BONGKAR}>{spB[i]} m</text>}
+                          {sk.runsB?.[i]
+                            ? <path d={'M' + sk.runsB[i].map((q) => `${q.x} ${q.y}`).join(' L')} fill="none" stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
+                            : <LineVia via={viaB[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />}
+                          <g transform={`translate(${sk.labB?.[i] ? (sk.labB[i].vert ? sk.labB[i].x + 12 : sk.labB[i].x) : mx},${sk.labB?.[i] ? sk.labB[i].y : my}) rotate(${sk.labB?.[i] ? 0 : ra})`}>
+                            {(len > 70 || sk.labB?.[i]) && <><text x="0" y={labelB ? 18 : -30} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="14" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="15" fill={C_BONGKAR}>{spB[i]} m</text></>}
+                            {len <= 70 && !sk.labB?.[i] && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="12" fill={C_BONGKAR}>{spB[i]} m</text>}
                           </g>
                         </g>
                       )
@@ -406,4 +420,197 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
 
     </>
   )
+}
+// ===== Layout siku: garis lurus mengikuti arah mata angin (utara/selatan/timur/barat), belokan dipertahankan =====
+const DIRS = [{ x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }, { x: 0, y: 1 }] // timur, utara, barat, selatan (layar: y ke bawah)
+const SK = { GMIN: 150, GMAX: 210, K: 1.6, M: 12 }
+const irisan = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+const rectOf = (x0, y0, x1, y1, m = 0) => ({ x0: Math.min(x0, x1) - m, y0: Math.min(y0, y1) - m, x1: Math.max(x0, x1) + m, y1: Math.max(y0, y1) + m })
+
+// satu rantai (merah atau ungu): arah tiap segmen dari data asli, hysteresis supaya jalur diagonal tidak zig-zag; null bila berbalik arah / tak muat
+function susunSiku(pts, sp, f, hFn, band, perluBelok = true) {
+  const n = pts.length
+  if (n < 2) return null
+  const dirs = []
+  for (let i = 1; i < n; i++) {
+    const a = pts[i - 1], b = pts[i], dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy = b.lat - a.lat, m = Math.hypot(dx, dy) || 1
+    const ux = dx / m, uy = -dy / m // layar: utara = y negatif
+    const dot = DIRS.map((d) => d.x * ux + d.y * uy), prev = dirs[i - 2]
+    let k = dot.indexOf(Math.max(...dot))
+    if (prev != null && dot[prev] >= 0.6) k = prev
+    if (prev != null && k === (prev + 2) % 4) return null // berbalik arah: biarkan layout baris menangani
+    dirs.push(k)
+  }
+  if (perluBelok && new Set(dirs).size < 2) return null // tidak ada belokan: layout baris lebih baik
+  const P = [{ x: 0, y: 0 }]
+  for (let i = 1; i < n; i++) {
+    const g = Math.max(100, Math.min(SK.GMAX, Math.max(SK.GMIN, (Number(sp[i - 1]) || 0) * SK.K)) * f), d = DIRS[dirs[i - 1]]
+    P.push({ x: P[i - 1].x + d.x * g, y: P[i - 1].y + d.y * g })
+  }
+  // jalur tidak boleh memotong dirinya sendiri
+  const seg = (i) => rectOf(P[i].x, P[i].y, P[i + 1].x, P[i + 1].y, 3)
+  for (let i = 0; i < n - 1; i++) for (let j = i + 2; j < n - 1; j++) if (irisan(seg(i), seg(j))) return null
+  // rintangan: segmen, pita jalan (sisi atas/kiri), label jarak
+  const obs = []
+  for (let i = 0; i < n - 1; i++) {
+    const A = P[i], B = P[i + 1], hor = dirs[i] % 2 === 0, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2
+    obs.push(rectOf(A.x, A.y, B.x, B.y, SK.M))
+    if (band) obs.push(hor ? rectOf(A.x, A.y - 14, B.x, B.y - 14, 10) : rectOf(A.x - 14, A.y, B.x - 14, B.y, 10))
+    obs.push(hor ? { x0: mx - 24, x1: mx + 24, y0: A.y + 3, y1: A.y + 42 } : { x0: A.x + 8, x1: A.x + 66, y0: my - 18, y1: my + 24 })
+  }
+  const poles = P.map((q) => rectOf(q.x, q.y, q.x, q.y, 14))
+  const box = [], placed = []
+  for (let i = 0; i < n; i++) {
+    const { x, y } = P[i], h = hFn(i), W = BOX_W
+    const cand = [
+      { bx: x - W / 2, by: y + 36, u: { x: 0, y: 1 }, c: 0 }, { bx: x + 28, by: y - h / 2, u: { x: 1, y: 0 }, c: 4 },
+      { bx: x - W / 2, by: y - 30 - h, u: { x: 0, y: -1 }, c: 6 }, { bx: x - 28 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 8 },
+      { bx: x + 16, by: y + 30, u: { x: 0.7, y: 0.7 }, c: 12 }, { bx: x - 16 - W, by: y + 30, u: { x: -0.7, y: 0.7 }, c: 12 },
+      { bx: x + 16, by: y - 30 - h, u: { x: 0.7, y: -0.7 }, c: 14 }, { bx: x - 16 - W, by: y - 30 - h, u: { x: -0.7, y: -0.7 }, c: 14 },
+    ]
+    let best = null
+    for (const c of cand) {
+      const r = { x0: c.bx - 3, y0: c.by - 3, x1: c.bx + W + 3, y1: c.by + h + 3 }
+      let cost = c.c
+      for (const o of obs) if (irisan(r, o)) cost += 1000
+      poles.forEach((q, j) => { if (j !== i && irisan(r, q)) cost += 1000 })
+      for (const o of placed) if (irisan(r, o)) cost += 1000
+      if (!best || cost < best.cost) best = { ...c, cost, r }
+    }
+    if (best.cost >= 1000) return null
+    placed.push(best.r)
+    box[i] = { x: best.bx, y: best.by, cx: best.bx + W / 2, cy: best.by + h / 2, u: best.u }
+  }
+  const xs = [], ys = []
+  P.forEach((q) => { xs.push(q.x); ys.push(q.y) }); box.forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + hFn(i)) }); obs.forEach((o) => { xs.push(o.x0, o.x1); ys.push(o.y0, o.y1) })
+  return { P, box, dirs, obs, placed, poles, bb: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } }
+}
+
+
+function placeSiku(P, pts, c) {
+    let best = null
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], den = (b.lng - a.lng) ** 2 + (b.lat - a.lat) ** 2 || 1
+      const t = Math.max(0, Math.min(1, ((c.lng - a.lng) * (b.lng - a.lng) + (c.lat - a.lat) * (b.lat - a.lat)) / den))
+      const d = Math.hypot(a.lng + t * (b.lng - a.lng) - c.lng, a.lat + t * (b.lat - a.lat) - c.lat)
+      if (!best || d < best.d) best = { d, i: i - 1, t }
+    }
+    if (!best) return null
+    const A = P[best.i], B = P[best.i + 1], hor = Math.abs(B.y - A.y) < 1, dist = hor ? Math.abs(B.x - A.x) : Math.abs(B.y - A.y), sg = hor ? Math.sign(B.x - A.x) : Math.sign(B.y - A.y), mid = dist / 2
+    const lo = 26, kiri = Math.min(best.t * dist, mid - 40), kanan = Math.max(best.t * dist, mid + 40)
+    const off = Math.max(lo, Math.min(dist - lo, best.t * dist < mid ? kiri : kanan)) // jauh dari tiang dan dari label jarak di tengah segmen
+    return hor ? { x: A.x + sg * off, y: A.y, ang: 0, pendek: true } : { x: A.x, y: A.y + sg * off, ang: 90, pendek: true }
+  }
+
+// jalur ungu mengikuti jalur merah: tiap titik bongkar diproyeksikan ke jalur merah (data asli), lalu digambar sejajar di sisi atas/kiri
+// dengan jarak mengikuti peta; garis ungu ikut belok di tikungan merah. null bila tidak ada tempat yang bebas tabrakan.
+function ikutiMerah(pts, ptsB, spB, r, hFn, cross = []) {
+  const crossObs = cross.map((c) => placeSiku(r.P, pts, c)).filter(Boolean).map((q) => (q.ang === 90 ? { x0: q.x - 96, x1: q.x + 32, y0: q.y - 16, y1: q.y + 16 } : { x0: q.x - 44, x1: q.x + 44, y0: q.y - 66, y1: q.y + 34 }))
+  const { P } = r, n = P.length, M = 111320
+  const xy = (q) => ({ x: q.lng * Math.cos((q.lat * Math.PI) / 180) * M, y: q.lat * M })
+  const R = pts.map(xy)
+  const proj = ptsB.map((b) => {
+    const q = xy(b); let best = null
+    for (let i = 0; i < n - 1; i++) {
+      const dx = R[i + 1].x - R[i].x, dy = R[i + 1].y - R[i].y, l2 = dx * dx + dy * dy || 1
+      let t = ((q.x - R[i].x) * dx + (q.y - R[i].y) * dy) / l2
+      const tc = Math.max(0, Math.min(1, t)), d = Math.hypot(R[i].x + tc * dx - q.x, R[i].y + tc * dy - q.y)
+      if (i === 0 && t < 0) t = Math.max(-0.8, t); else if (i === n - 2 && t > 1) t = Math.min(1.8, t); else t = tc
+      if (!best || d < best.d) best = { i, t, d }
+    }
+    return best
+  })
+  const meanD = proj.reduce((a, q) => a + q.d, 0) / proj.length
+  const dir = (k) => { const dx = P[k + 1].x - P[k].x, dy = P[k + 1].y - P[k].y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l } }
+  const nu = P.slice(0, -1).map((_, k) => { const d = dir(k); let nv = { x: d.y, y: -d.x }; if (nv.y > 0.01 || (Math.abs(nv.y) <= 0.01 && nv.x > 0)) nv = { x: -nv.x, y: -nv.y }; return nv }) // atas/kiri
+  const sama = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5
+  for (const extra of [0, 36, 72, 108]) {
+    const off = Math.max(90, Math.min(150, 80 + 0.8 * meanD)) + extra
+    const OP = P.map((q, k) => {
+      if (k === 0) return { x: q.x + nu[0].x * off, y: q.y + nu[0].y * off }
+      if (k === n - 1) return { x: q.x + nu[n - 2].x * off, y: q.y + nu[n - 2].y * off }
+      const a = nu[k - 1], b = nu[k], sx = a.x + b.x, sy = a.y + b.y, l = Math.hypot(sx, sy) || 1, ux = sx / l, uy = sy / l, dd = Math.max(0.5, ux * a.x + uy * a.y)
+      return { x: q.x + (ux * off) / dd, y: q.y + (uy * off) / dd }
+    })
+    const at = (pr) => { const a = OP[pr.i], b = OP[pr.i + 1]; return { x: a.x + pr.t * (b.x - a.x), y: a.y + pr.t * (b.y - a.y) } }
+    const PB = proj.map(at)
+    const runs = []
+    for (let j = 0; j < PB.length - 1; j++) {
+      const i1 = proj[j].i, i2 = proj[j + 1].i
+      let V = [PB[j]]
+      if (i1 < i2) for (let k = i1 + 1; k <= i2; k++) V.push(OP[k]); else if (i1 > i2) for (let k = i1; k >= i2 + 1; k--) V.push(OP[k])
+      V.push(PB[j + 1])
+      V = V.filter((q, k) => k === 0 || !sama(q, V[k - 1]))
+      V = V.filter((q, k) => k === 0 || k === V.length - 1 || !(Math.abs((q.x - V[k - 1].x) * (V[k + 1].y - q.y) - (q.y - V[k - 1].y) * (V[k + 1].x - q.x)) < 1))
+      if (V.length < 2) V = [PB[j], { x: PB[j].x + 1, y: PB[j].y }]
+      runs.push(V)
+    }
+    // label di sub-garis terpanjang
+    const lab = runs.map((V) => { let b = null; for (let k = 0; k < V.length - 1; k++) { const l = Math.hypot(V[k + 1].x - V[k].x, V[k + 1].y - V[k].y); if (!b || l > b.l) b = { l, k } } const A = V[b.k], B = V[b.k + 1]; return { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, vert: Math.abs(B.x - A.x) < 1 } })
+    const obs = []
+    runs.forEach((V) => { for (let k = 0; k < V.length - 1; k++) obs.push(rectOf(V[k].x, V[k].y, V[k + 1].x, V[k + 1].y, SK.M)) })
+    lab.forEach((l) => obs.push(l.vert ? { x0: l.x + 8, x1: l.x + 66, y0: l.y - 18, y1: l.y + 24 } : { x0: l.x - 24, x1: l.x + 24, y0: l.y + 3, y1: l.y + 42 }))
+    // garis ungu tidak boleh menabrak kotak/label merah
+    const tabrak = [...r.placed, ...r.obs.filter((o) => true)]
+    if (obs.slice(0, obs.length - lab.length).some((o) => tabrak.some((t) => irisan(o, t)))) continue
+    const polesB = PB.map((q) => rectOf(q.x, q.y, q.x, q.y, 14)), placed = [], box = []
+    let gagal = false
+    for (let i = 0; i < PB.length && !gagal; i++) {
+      const { x, y } = PB[i], h = hFn(i), W = BOX_W
+      const cand = [
+        { bx: x - W / 2, by: y - 30 - h, u: { x: 0, y: -1 }, c: 0 }, { bx: x - 28 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 2 },
+        { bx: x - 16 - W, by: y - 30 - h, u: { x: -0.7, y: -0.7 }, c: 8 }, { bx: x + 16, by: y - 30 - h, u: { x: 0.7, y: -0.7 }, c: 10 },
+        { bx: x - 16 - W, by: y + 30, u: { x: -0.7, y: 0.7 }, c: 12 }, { bx: x + 28, by: y - h / 2, u: { x: 1, y: 0 }, c: 14 },
+        { bx: x + 16, by: y + 30, u: { x: 0.7, y: 0.7 }, c: 16 }, { bx: x - W / 2, by: y + 36, u: { x: 0, y: 1 }, c: 18 },
+      ]
+      let best = null
+      for (const c of cand) {
+        const rr = { x0: c.bx - 3, y0: c.by - 3, x1: c.bx + W + 3, y1: c.by + h + 3 }
+        let cost = c.c
+        for (const o of [...obs, ...r.obs, ...r.placed, ...placed, ...r.poles, ...crossObs]) if (irisan(rr, o)) cost += 1000
+        polesB.forEach((q, j) => { if (j !== i && irisan(rr, q)) cost += 1000 })
+        if (!best || cost < best.cost) best = { ...c, cost, rr }
+      }
+      if (best.cost >= 1000) gagal = true
+      else { placed.push(best.rr); box[i] = { x: best.bx, y: best.by, cx: best.bx + W / 2, cy: best.by + h / 2, u: best.u } }
+    }
+    if (gagal) continue
+    const xs = [], ys = []
+    PB.forEach((q) => { xs.push(q.x); ys.push(q.y) }); box.forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + hFn(i)) }); obs.forEach((o) => { xs.push(o.x0, o.x1); ys.push(o.y0, o.y1) })
+    return { P: PB, box, runs, lab, bb: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } }
+  }
+  return null
+}
+
+export function buatSkemaSiku(p) {
+  const pts = p.points, ptsB = p.pointsBongkar || []
+  if (pts.length < 2) return null
+  const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length), hmin = HMIN + (nRow - TABEL_BARIS) * RH
+  const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
+  const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
+  const sp = spans(pts), spB = spans(ptsB), VW = RIGHT - 10
+  let S = null
+  for (const f of [1, 0.85, 0.7]) {
+    const r = susunSiku(pts, sp, f, boxH, true)
+    if (!r) return null
+    const rb = ptsB.length ? ikutiMerah(pts, ptsB, spB, r, boxHB, p.crossings || []) : undefined
+    if (rb === null) return null
+    const w = Math.max(r.bb.x1, rb ? rb.bb.x1 : -1e9) - Math.min(r.bb.x0, rb ? rb.bb.x0 : 1e9)
+    if (w <= VW - 140) { S = { r, rb }; break }
+  }
+  if (!S) return null
+  const { r, rb } = S
+  const TOP = 110
+  // ungu mengikuti jalur merah (sejajar, jarak mengikuti peta); seluruh isi diletakkan di tengah lembar
+  const bx0 = Math.min(r.bb.x0, rb ? rb.bb.x0 : Infinity), bx1 = Math.max(r.bb.x1, rb ? rb.bb.x1 : -Infinity)
+  const y0 = Math.min(r.bb.y0, rb ? rb.bb.y0 : Infinity), y1 = Math.max(r.bb.y1, rb ? rb.bb.y1 : -Infinity)
+  const H = Math.max(hmin, y1 - y0 + TOP + 90), ty = TOP + Math.max(0, (H - TOP - 90 - (y1 - y0)) / 2) - y0
+  const tx = VW / 2 - (bx0 + bx1) / 2
+  const geser = (q) => ({ ...q, x: q.x + tx, y: q.y + ty, ...(q.cx != null ? { cx: q.cx + tx, cy: q.cy + ty } : {}) })
+  const P = r.P.map(geser), box = r.box.map(geser)
+  const PB = rb ? rb.P.map(geser) : [], boxB = rb ? rb.box.map(geser) : []
+  const runsB = rb ? rb.runs.map((v) => v.map(geser)) : [], labB = rb ? rb.lab.map((l) => ({ ...geser(l), vert: l.vert })) : []
+  // penyeberangan: pada segmen merah terdekat (data asli), jauh dari tiang dan label jarak
+  const placeL = (c) => placeSiku(P, pts, c)
+  return { pts, P, H, bg: null, box, boxH, dekat: [], sp, place: () => null, placeL, ptsB, PB, boxB, boxHB, spB, nRow, jalan: true, siku: true, via: [], viaB: [], runsB, labB }
 }

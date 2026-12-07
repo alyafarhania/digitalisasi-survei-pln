@@ -24,3 +24,19 @@ describe('lurus berarah', () => {
     expect(buatSkema(base(pts)).dekat).toEqual([])
   })
 })
+
+import { buatSkemaSiku } from '../../src/lib/skema'
+describe('layout siku', () => {
+  test('belokan timur-utara-timur dipertahankan, titik lurus per arah', () => {
+    const d = 0.00029, la = -7.7, lo = 110.6
+    const p = base([mk(0, la, lo), mk(1, la, lo + d), mk(2, la, lo + 2 * d), mk(3, la + d, lo + 2 * d), mk(4, la + 2 * d, lo + 2 * d), mk(5, la + 2 * d, lo + 3 * d)])
+    const sk = buatSkemaSiku(p)
+    expect(sk.siku).toBe(true)
+    expect(sk.P[1].y).toBe(sk.P[0].y); expect(sk.P[3].x).toBe(sk.P[2].x); expect(sk.P[3].y).toBeLessThan(sk.P[2].y); expect(sk.P[5].y).toBe(sk.P[4].y)
+  })
+  test('tanpa belokan / berbalik arah: tidak dipakai', () => {
+    const d = 0.00029, la = -7.7, lo = 110.6
+    expect(buatSkemaSiku(base([mk(0, la, lo), mk(1, la, lo + d), mk(2, la, lo + 2 * d)]))).toBeNull()
+    expect(buatSkemaSiku(base([mk(0, la, lo), mk(1, la, lo + d), mk(2, la, lo)]))).toBeNull()
+  })
+})

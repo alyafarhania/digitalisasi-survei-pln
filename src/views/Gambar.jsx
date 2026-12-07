@@ -5,7 +5,7 @@ import Empty from './Empty'
 import { Sym, LEGEND, C_BARU, C_BONGKAR } from '../lib/symbols'
 import { JALUR_LEGEND } from '../lib/gambarSvg'
 import { RIGHT, TABEL_BARIS, buatSkema, ringkasPasang } from '../lib/skema'
-import { skemaArah } from '../lib/skemaArah'
+import { pilihSkema } from '../lib/skemaArah'
 import { GambarSvg } from '../lib/gambarSvg'
 import { gambarPng } from '../lib/gambarPng'
 import { exportExcel } from '../lib/exportExcel'
@@ -17,7 +17,7 @@ function Inner({ go }) {
   const { active: p, update, markGuide } = useApp()
   const pts = p.points
   const pakaiPeta = !!p.petaOffline?.aktif // peta offline unggahan: tetap dipakai sebagai latar; selain itu gambar jalan lurus berarah
-  const sk = pakaiPeta ? buatSkema(p) : skemaArah(p), { url: bgUrl } = useGambarPeta(pakaiPeta ? petaLatar(p) : null)
+  const sk = pilihSkema(p), { url: bgUrl } = useGambarPeta(pakaiPeta ? petaLatar(p) : null)
   // tanpa peta offline unggahan: latar dibuat otomatis dari peta online (tampilan Peta, bukan satelit) sesuai sebaran titik
   const sigPeta = p.petaOffline?.aktif ? 'offline' : rencanaPeta(p)?.sig || '-'
   useEffect(() => {

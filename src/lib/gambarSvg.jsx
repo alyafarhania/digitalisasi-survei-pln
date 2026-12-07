@@ -30,11 +30,32 @@ const potong = (t = '', n) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
 
 // Seluruh lembar gambar (area gambar + panel kanan). untukFile = true: lebar penuh (RIGHT + PW) agar panel kanan ikut (PNG / Excel).
 // bgUrl = alamat/data URL gambar peta offline unggahan (latar gambar konstruksi), bila project memakainya.
-export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl }) {
+// Isi lembar foto: foto lokasi ditata dalam kisi (maks. 4 per lembar) di area gambar; panel kanan (legenda dan identitas) tetap sama.
+function FotoKisi({ fotos, H }) {
+  const n = fotos.length, kol = n === 1 ? 1 : 2, bar = Math.ceil(n / kol)
+  const X0 = 24, X1 = VW - 24, Y0 = 92, Y1 = H - 24, G = 20
+  const cw = (X1 - X0 - G * (kol - 1)) / kol, ch = (Y1 - Y0 - G * (bar - 1)) / bar
+  return (
+    <g data-xl="Foto lokasi">
+      {fotos.map((f, i) => {
+        const cx = X0 + (i % kol) * (cw + G), cy = Y0 + Math.floor(i / kol) * (ch + G), k = Math.min((cw - 8) / f.w, (ch - 34) / f.h), w = f.w * k, h = f.h * k
+        return (
+          <g key={i} data-xl={`Foto ${f.n}`}>
+            <rect x={cx} y={cy} width={cw} height={ch} fill="#fff" stroke="#222" strokeWidth="1" />
+            <text x={cx + 8} y={cy + 17} fontSize="13" fontWeight="700">Foto {f.n}</text>
+            <image href={f.href} x={cx + (cw - w) / 2} y={cy + 26 + (ch - 30 - h) / 2} width={w} height={h} preserveAspectRatio="none" />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl, fotos }) {
   const sk = skIn || buatSkema(p), pts = p.points, H = sk.H
   // tampilan web (bukan file): bingkai dipotong mengikuti isi gambar supaya jalur pendek tidak tampak kecil di kanvas lebar
   let vb = `0 0 ${untukFile ? W : VW} ${H}`, vx = 0, vy = 0, vw = VW // vx/vy/vw: kotak pandang; kompas dan judul koordinat ikut menempel di sudutnya
-  if (!untukFile && sk.jalan) {
+  if (!untukFile && (sk.jalan || sk.lurus)) {
     const xs = [], ys = []
     sk.P.forEach((q) => { xs.push(q.x); ys.push(q.y) }); (sk.PB || []).forEach((q) => { xs.push(q.x); ys.push(q.y) })
     sk.box.forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxH(i)) }); (sk.boxB || []).forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxHB(i)) })
@@ -55,17 +76,19 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
   return (
     <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={vb} {...(untukFile ? { width: W, height: H } : { style: { width: '100%', minWidth: 640, display: 'block' } })} fontFamily="Calibri, Arial, sans-serif" onPointerMove={onMove} onPointerUp={onUp}>
               <rect width={W} height={H} fill="#fff" />
-              {sk.bg && bgUrl && <g data-xl="Peta offline (latar)"><image href={bgUrl} x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} preserveAspectRatio="none" /><rect x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} fill="none" stroke="#9AA5B1" strokeWidth="0.8" /></g>}
+              {!fotos && sk.bg && bgUrl && <g data-xl="Peta offline (latar)"><image href={bgUrl} x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} preserveAspectRatio="none" /><rect x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} fill="none" stroke="#9AA5B1" strokeWidth="0.8" /></g>}
               <rect x="3" y="3" width={RIGHT + PW - 3} height={H - 6} fill="none" stroke="#222" strokeWidth="1.5" />
               <line x1={RIGHT} y1="3" x2={RIGHT} y2={H - 3} stroke="#222" strokeWidth="1.5" />
               <image href="/kompas.jpg" x={vx + 10} y={vy + 10} width="62" height="64" />
-              {first && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
+              {fotos && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">FOTO LOKASI</text>}
+              {!fotos && first && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
-              {sk.jalan && sk.P.length > 1 && jalanPoly(sk.P, sk.pts).map((pts, i) => (
+              {!fotos && (sk.jalan || sk.lurus) && sk.P.length > 1 && jalanPoly(sk.P, sk.lurus ? sk.pts.map((q, i) => ({ awal: !!q.awal || (i > 0 && !!sk.via?.[i - 1]) })) : sk.pts).map((pts, i) => (
                 // jalan di sisi atas/kiri jalur (tiang di tepi depan jalan), ujung rata (persegi panjang), abu agak tua
                 <polygon key={i} data-xl="Jalan (latar)" points={pts.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} fill="#A6A6A6" stroke="none" />
               ))}
-              <SkemaIsi p={p} sk={sk} onDown={onDown} />
+              {!fotos && <SkemaIsi p={p} sk={sk} onDown={onDown} />}
+              {fotos && <FotoKisi fotos={fotos} H={H} />}
 
               {/* panel kanan: di luar viewBox layar, hanya ikut saat Unduh PNG / Excel */}
               <g fontSize="11" fill="#111">

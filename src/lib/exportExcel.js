@@ -1,12 +1,18 @@
 import { hitungRab } from './rab'
 import JSZip from 'jszip'
-import { svgUntukFile } from './gambarPng'
+import { svgUntukFile, svgFotoUntukFile } from './gambarPng'
 import { svgToDrawing } from './svgToXlsx'
 
 const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const unduh = (blob, nama) => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+// Susun beberapa lembar SVG (tinggi sama) ke bawah dalam satu SVG, supaya jadi satu drawing di sheet GAMBAR.
+const gabungLembar = (markups, H) => {
+  const isi = (m) => m.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')
+  const W0 = Number(markups[0].match(/viewBox="0 0 ([\d.]+)/)?.[1]) || 1630
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W0} ${H * markups.length}" width="${W0}" height="${H * markups.length}" font-family="Calibri, Arial, sans-serif">${markups.map((m, i) => `<g transform="translate(0,${H * i})">${isi(m)}</g>`).join('')}</svg>`
 }
 const bufDariUrl = async (u) => (await fetch(u)).arrayBuffer()
 const bufDariDataUrl = (d) => Uint8Array.from(atob(d.split(',')[1]), (c) => c.charCodeAt(0))
@@ -33,10 +39,12 @@ export async function exportExcel(p, opsi = {}) {
   const wb = new ExcelJS.Workbook(), g = wb.addWorksheet('GAMBAR', { views: [{ showGridLines: false }] }), r = opsi.rab === false ? null : wb.addWorksheet('RAB', { views: [{ showGridLines: false }] })
 
   // ===== GAMBAR: lembar gambar (area gambar + panel keterangan) sebagai bentuk Excel yang bisa diedit =====
-  let conv = null; const ids = []
+  let conv = null, halaman = 1; const ids = []
   try {
-    const { markup } = await svgUntukFile(p, { lurus: opsi.lurus === true }) // default: sama persis dengan gambar di web (latar peta jalan + posisi titik sebenarnya)
-    conv = svgToDrawing(markup)
+    const { markup, sk } = await svgUntukFile(p, { lurus: opsi.lurus === true }) // default: sama persis dengan gambar di web (latar peta jalan + posisi titik sebenarnya)
+    const foto = await svgFotoUntukFile(p, sk).catch(() => []) // lembar foto lokasi di bawah gambar tagging (template sama)
+    conv = svgToDrawing(foto.length ? gabungLembar([markup, ...foto], sk.H) : markup)
+    halaman = 1 + foto.length
     const lebar = Math.ceil(conv.lebar / 64), nRow = Math.ceil(conv.tinggi / 20) + 1
     for (const im of conv.images) {
       const id = wb.addImage({ buffer: Uint8Array.from(atob(im.base64), (c) => c.charCodeAt(0)), extension: im.ext }); ids.push(id)
@@ -44,8 +52,13 @@ export async function exportExcel(p, opsi = {}) {
     }
     for (let i = 1; i <= lebar; i++) g.getColumn(i).width = 64 / 7
     for (let i = 1; i <= nRow; i++) g.getRow(i).height = 15
-    g.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, header: 0, footer: 0 } }
+    g.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: halaman, margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, header: 0, footer: 0 } }
     g.pageSetup.printArea = `A1:${g.getColumn(lebar).letter}${nRow}`
+    if (halaman > 1) { // tiap lembar (gambar, foto) satu halaman cetak: skala tetap + pemisah halaman manual
+      const sc = Math.floor(Math.min(690 / (conv.lebar * 0.75), 500 / ((conv.tinggi / halaman) * 0.75)) * 100)
+      g.pageSetup = { ...g.pageSetup, fitToPage: false, scale: Math.max(20, Math.min(100, sc)) }
+      for (let h = 1; h < halaman; h++) g.getRow(Math.round(((conv.tinggi / halaman) * h) / 20)).addPageBreak()
+    }
   } catch { conv = null; g.getCell('A1').value = 'Gambar skematik gagal dibuat. Tandai minimal 2 titik di halaman Peta lalu ekspor ulang.' }
 
   if (r) {

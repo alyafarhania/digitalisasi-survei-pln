@@ -1,4 +1,4 @@
-import { buatSkema } from './skema'
+import { buatSkema, buatSkemaLurus, buatSkemaSiku, LU } from './skema'
 
 // Tata letak "lurus berarah": jalur digambar tanpa peta, setiap segmen diluruskan ke arah mata angin terdekat
 // (U, TL, T, TG, S, BD, B, BL; utara di atas) dengan panjang asli dipertahankan, sehingga arah hadap tetap sesuai lapangan.
@@ -67,4 +67,19 @@ export function skemaArah(p) {
   pp.crossings = cross
   const sk = buatSkema(pp), byId = new Map(cross.map((c) => [c.id, c])), base = sk.place
   return { ...sk, pts, place: (c) => base(byId.get(c.id) || c), jalan: true }
+}
+
+// Pemilih tata letak gambar: tanpa peta offline unggahan -> jalur lurus per baris (seperti gambar teknik PLN: baris lurus, kotak atribut
+// sejajar di bawah titik, tulisan jenis penghantar di atas garis dan jarak di bawah). Jalur merah terpisah (awal) memakai tata letak berarah.
+export function pilihSkema(p) {
+  if (p.petaOffline?.aktif) return buatSkema(p)
+  if (p.points.some((q) => q.awal)) return skemaArah(p)
+  const pp = { ...p, petaOffline: undefined, petaOtomatis: undefined }
+  const siku = buatSkemaSiku(pp)
+  if (siku) return siku // jalur berbelok: garis siku mengikuti arah mata angin
+  const sk = buatSkemaLurus(pp)
+  // taruh isi gambar di tengah lembar (vertikal): hitung tinggi isi, lalu susun ulang dengan awal yang digeser
+  const ys = [...sk.P.map((q) => q.y), ...(sk.PB || []).map((q) => q.y), ...sk.box.map((b, i) => b.y + sk.boxH(i)), ...(sk.boxB || []).map((b, i) => b.y + sk.boxHB(i)), ...sk.box.map((b) => b.y), ...(sk.boxB || []).map((b) => b.y)]
+  const y0 = Math.min(...ys), y1 = Math.max(...ys), dy = Math.round((sk.H - (y1 - y0)) / 2 - y0)
+  return dy > 8 ? buatSkemaLurus(pp, LU.TOP + dy) : sk
 }
