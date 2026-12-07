@@ -6,7 +6,7 @@ import { Sym, C_BARU, C_EKS, C_BONGKAR, colorOf, statusOf, equipSym, tiangSym, l
 // Lembar 1280 satuan: area gambar di kiri (0..RIGHT), panel legenda sempit di kanan (lebar PW, ±24%) seperti gambar contoh.
 // Tabel Pasang/Bongkar selalu TABEL_BARIS baris (mengikuti sheet GAMBAR pada Excel acuan: 35 baris).
 export const RIGHT = 1320, PW = 310, TABEL_BARIS = 35, RH = 13, HMIN = 960
-export const WARN = '#FF8A00', BOX_W = 70, MX = 120, MY = 120
+export const WARN = '#FF8A00', BOX_W = 54, MX = 120, MY = 120
 // Jalur pembongkaran (ungu) digambar sejajar jalur pemasangan (merah), digeser OFF_B satuan gambar ke atas agar keduanya terlihat
 export const OFF_B = 22
 export const tiangCode = (p) => {
@@ -150,8 +150,8 @@ export function buatSkema(p) {
       q.x = best.cx + best.nx * sd; q.y = best.cy + best.ny * sd
     })
   }
-  const boxH = (i) => 20 + Math.max(1, boxLines(pts[i], false, true).length) * 10.5
-  const boxHB = (i) => 20 + Math.max(1, boxLines(ptsB[i], true, true).length) * 10.5
+  const boxH = (i) => 18 + Math.max(1, boxLines(pts[i], false, true).length) * 8.8
+  const boxHB = (i) => 18 + Math.max(1, boxLines(ptsB[i], true, true).length) * 8.8
   const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
   const place = (c) => {
     let best = null
@@ -234,8 +234,8 @@ function rantaiLurus(n, sp, pts) {
 export function buatSkemaLurus(p, topAwal) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length), hmin = HMIN + (nRow - TABEL_BARIS) * RH
-  const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
-  const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
+  const boxH = (i) => 18 + Math.max(1, boxLines(pts[i], false, true).length) * 8.8
+  const boxHB = (i) => 18 + Math.max(1, boxLines(ptsB[i], true, true).length) * 8.8
   const sp = spans(pts), spB = spans(ptsB)
   const R = rantaiLurus(pts.length, sp, pts), B = rantaiLurus(ptsB.length, spB, ptsB)
   const P = [], PB = [], box = [], boxB = [], via = [], viaB = []
@@ -335,9 +335,9 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                       <LineVia via={via[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={next.kondisi === 'Bongkar' ? '2 6' : ls === 'jtm1' ? '8 5' : ''} />
                       <g transform={`translate(${mx2},${my2}) rotate(${ra2})`}>
                         {(ls === 'jtr1' || ls === 'jtr3') && len > 60 && [-14, 0, 14].map((o) => <line key={o} x1={o - 3} y1={5} x2={o + 3} y2={-5} stroke={c} strokeWidth="1.5" />)}
-                        {len > 70 && <><text x="0" y={yT} textAnchor={anc} fontSize="14" fill={c}>{shortKond(next.konduktor)}</text>
-                        <text x="0" y={yD} textAnchor={anc} fontSize="15" fill={c}>{sp[i]} m</text></>}
-                        {len <= 70 && <text x="0" y={yS} textAnchor="middle" fontSize="12" fill={c}>{sp[i]} m</text>}
+                        {len > 70 && <><text x="0" y={yT} textAnchor={anc} fontSize="12" fill={c}>{shortKond(next.konduktor)}</text>
+                        <text x="0" y={yD} textAnchor={anc} fontSize="13" fill={c}>{sp[i]} m</text></>}
+                        {len <= 70 && <text x="0" y={yS} textAnchor="middle" fontSize="11" fill={c}>{sp[i]} m</text>}
                       </g>
                     </g>
                   )
@@ -357,14 +357,14 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                 return (
                   <g key={pt.id} data-xl={`Titik ${pt.nomor || `T${i + 1}`}`}>
                     {selId === pt.id && <circle cx={x} cy={y} r="20" fill="none" stroke="#FFC400" strokeWidth="4" />}
-                    <Sym t={tiangSym(pt)} s={st} x={x} y={y} k={1.3} n={`Simbol tiang ${pt.nomor || `T${i + 1}`}`} />
+                    <Sym t={tiangSym(pt)} s={st} x={x} y={y} k={1.1} n={`Simbol tiang ${pt.nomor || `T${i + 1}`}`} />
                     {onSelect && <circle cx={x} cy={y} r="22" fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onSelect(pt.id)} />}
-                    {eq && <Sym t={eq} s={st} x={ex} y={ey} k={1.2} n={`Simbol peralatan ${pt.nomor || `T${i + 1}`}`} />}
+                    {eq && <Sym t={eq} s={st} x={ex} y={ey} k={1.05} n={`Simbol peralatan ${pt.nomor || `T${i + 1}`}`} />}
                     <g data-xl={`Keterangan ${pt.nomor || `T${i + 1}`}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                       <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
-                      <text x={BOX_W / 2} y="12.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>
-                      <line x1="0" y1="16.5" x2={BOX_W} y2="16.5" stroke={c} strokeWidth="0.8" />
-                      {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={27 + k * 10.5} textAnchor="middle" fontSize="8.5" fill={r.baru ? C_BARU : c}>{r.t}</text>)}
+                      <text x={BOX_W / 2} y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>
+                      <line x1="0" y1="13.5" x2={BOX_W} y2="13.5" stroke={c} strokeWidth="0.8" />
+                      {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={22.5 + k * 8.8} textAnchor="middle" fontSize="7" fill={r.baru ? C_BARU : c}>{r.t}</text>)}
                     </g>
                   </g>
                 )
@@ -385,8 +385,8 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                             ? <path d={'M' + sk.runsB[i].map((q) => `${q.x} ${q.y}`).join(' L')} fill="none" stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
                             : <LineVia via={viaB[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />}
                           <g transform={`translate(${sk.labB?.[i] ? (sk.labB[i].vert ? sk.labB[i].x + 12 : sk.labB[i].x) : mx},${sk.labB?.[i] ? sk.labB[i].y : my}) rotate(${sk.labB?.[i] ? 0 : ra})`}>
-                            {(len > 70 || sk.labB?.[i]) && <><text x="0" y={labelB ? 18 : -30} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="14" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="15" fill={C_BONGKAR}>{spB[i]} m</text></>}
-                            {len <= 70 && !sk.labB?.[i] && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="12" fill={C_BONGKAR}>{spB[i]} m</text>}
+                            {(len > 70 || sk.labB?.[i]) && <><text x="0" y={labelB ? 18 : -30} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="12" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="13" fill={C_BONGKAR}>{spB[i]} m</text></>}
+                            {len <= 70 && !sk.labB?.[i] && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="11" fill={C_BONGKAR}>{spB[i]} m</text>}
                           </g>
                         </g>
                       )
@@ -403,14 +403,14 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     return (
                       <g key={pt.id} data-xl={`Titik bongkar ${nama}`}>
                         {selId === pt.id && <circle cx={x} cy={y} r="20" fill="none" stroke="#FFC400" strokeWidth="4" />}
-                        <Sym t={tiangSym(pt)} s="bongkar" x={x} y={y} k={1.3} n={`Simbol tiang bongkar ${nama}`} />
+                        <Sym t={tiangSym(pt)} s="bongkar" x={x} y={y} k={1.1} n={`Simbol tiang bongkar ${nama}`} />
                         {onSelect && <circle cx={x} cy={y} r="22" fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onSelect(pt.id)} />}
-                        {eq && <Sym t={eq} s="bongkar" x={ex} y={ey} k={1.2} n={`Simbol peralatan bongkar ${nama}`} />}
+                        {eq && <Sym t={eq} s="bongkar" x={ex} y={ey} k={1.05} n={`Simbol peralatan bongkar ${nama}`} />}
                         <g data-xl={`Keterangan bongkar ${nama}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                           <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
-                          <text x={BOX_W / 2} y="13.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill={c}>{nama}</text>
-                          <line x1="0" y1="18" x2={BOX_W} y2="18" stroke={c} strokeWidth="0.8" />
-                          {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={29.5 + k * 11.5} textAnchor="middle" fontSize="9.5" fill={c}>{r.t}</text>)}
+                          <text x={BOX_W / 2} y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fill={c}>{nama}</text>
+                          <line x1="0" y1="13.5" x2={BOX_W} y2="13.5" stroke={c} strokeWidth="0.8" />
+                          {lines.map((r, k) => <text key={k} x={BOX_W / 2} y={22.5 + k * 8.8} textAnchor="middle" fontSize="7" fill={c}>{r.t}</text>)}
                         </g>
                       </g>
                     )
@@ -463,8 +463,8 @@ function susunSiku(pts, sp, f, hFn, band, perluBelok = true) {
   for (let i = 0; i < n; i++) {
     const { x, y } = P[i], h = hFn(i), W = BOX_W
     const cand = [
-      { bx: x - W / 2, by: y + 36, u: { x: 0, y: 1 }, c: 0 }, { bx: x + 28, by: y - h / 2, u: { x: 1, y: 0 }, c: 4 },
-      { bx: x - W / 2, by: y - 30 - h, u: { x: 0, y: -1 }, c: 6 }, { bx: x - 28 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 8 },
+      { bx: x - W / 2, by: y + 30, u: { x: 0, y: 1 }, c: 0 }, { bx: x + 24, by: y - h / 2, u: { x: 1, y: 0 }, c: 4 },
+      { bx: x - W / 2, by: y - 28 - h, u: { x: 0, y: -1 }, c: 6 }, { bx: x - 24 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 8 },
       { bx: x + 16, by: y + 30, u: { x: 0.7, y: 0.7 }, c: 12 }, { bx: x - 16 - W, by: y + 30, u: { x: -0.7, y: 0.7 }, c: 12 },
       { bx: x + 16, by: y - 30 - h, u: { x: 0.7, y: -0.7 }, c: 14 }, { bx: x - 16 - W, by: y - 30 - h, u: { x: -0.7, y: -0.7 }, c: 14 },
     ]
@@ -558,10 +558,10 @@ function ikutiMerah(pts, ptsB, spB, r, hFn, cross = []) {
     for (let i = 0; i < PB.length && !gagal; i++) {
       const { x, y } = PB[i], h = hFn(i), W = BOX_W
       const cand = [
-        { bx: x - W / 2, by: y - 30 - h, u: { x: 0, y: -1 }, c: 0 }, { bx: x - 28 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 2 },
+        { bx: x - W / 2, by: y - 28 - h, u: { x: 0, y: -1 }, c: 0 }, { bx: x - 24 - W, by: y - h / 2, u: { x: -1, y: 0 }, c: 2 },
         { bx: x - 16 - W, by: y - 30 - h, u: { x: -0.7, y: -0.7 }, c: 8 }, { bx: x + 16, by: y - 30 - h, u: { x: 0.7, y: -0.7 }, c: 10 },
-        { bx: x - 16 - W, by: y + 30, u: { x: -0.7, y: 0.7 }, c: 12 }, { bx: x + 28, by: y - h / 2, u: { x: 1, y: 0 }, c: 14 },
-        { bx: x + 16, by: y + 30, u: { x: 0.7, y: 0.7 }, c: 16 }, { bx: x - W / 2, by: y + 36, u: { x: 0, y: 1 }, c: 18 },
+        { bx: x - 16 - W, by: y + 30, u: { x: -0.7, y: 0.7 }, c: 12 }, { bx: x + 24, by: y - h / 2, u: { x: 1, y: 0 }, c: 14 },
+        { bx: x + 16, by: y + 30, u: { x: 0.7, y: 0.7 }, c: 16 }, { bx: x - W / 2, by: y + 30, u: { x: 0, y: 1 }, c: 18 },
       ]
       let best = null
       for (const c of cand) {
@@ -586,8 +586,8 @@ export function buatSkemaSiku(p) {
   const pts = p.points, ptsB = p.pointsBongkar || []
   if (pts.length < 2) return null
   const rk = ringkasPasang(p), nRow = Math.max(TABEL_BARIS, rk.pasang.length, rk.bongkar.length), hmin = HMIN + (nRow - TABEL_BARIS) * RH
-  const boxH = (i) => 22 + Math.max(1, boxLines(pts[i], false, true).length) * 11.5
-  const boxHB = (i) => 22 + Math.max(1, boxLines(ptsB[i], true, true).length) * 11.5
+  const boxH = (i) => 18 + Math.max(1, boxLines(pts[i], false, true).length) * 8.8
+  const boxHB = (i) => 18 + Math.max(1, boxLines(ptsB[i], true, true).length) * 8.8
   const sp = spans(pts), spB = spans(ptsB), VW = RIGHT - 10
   let S = null
   for (const f of [1, 0.85, 0.7]) {
