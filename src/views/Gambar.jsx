@@ -16,13 +16,11 @@ import { pastikanPetaOtomatis, rencanaPeta } from '../lib/petaOtomatis'
 function Inner({ go }) {
   const { active: p, update, markGuide } = useApp()
   const pts = p.points
-  const pakaiPeta = !!p.petaOffline?.aktif // peta offline unggahan: tetap dipakai sebagai latar; selain itu gambar jalan lurus berarah
-  const sk = pilihSkema(p), { url: bgUrl } = useGambarPeta(pakaiPeta ? petaLatar(p) : null)
+  const sk = pilihSkema(p), { url: bgUrl } = useGambarPeta(petaLatar(p)) // latar: peta offline unggahan atau peta otomatis dari peta online
   // tanpa peta offline unggahan: latar dibuat otomatis dari peta online (tampilan Peta, bukan satelit) sesuai sebaran titik
   const sigPeta = p.petaOffline?.aktif ? 'offline' : rencanaPeta(p)?.sig || '-'
   useEffect(() => {
     let hidup = true
-    if (!pakaiPeta) return undefined
     pastikanPetaOtomatis(p).then(({ project, berubah }) => { if (hidup && berubah) update(p.id, (x) => ({ ...x, petaOtomatis: project.petaOtomatis })) }).catch(() => {})
     return () => { hidup = false }
   }, [p.id, sigPeta]) // eslint-disable-line react-hooks/exhaustive-deps

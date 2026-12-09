@@ -1,3 +1,4 @@
+import { petaLatar } from './petaOffline'
 import { buatSkema, buatSkemaLurus, buatSkemaSiku, LU } from './skema'
 
 // Tata letak "lurus berarah": jalur digambar tanpa peta, setiap segmen diluruskan ke arah mata angin terdekat
@@ -72,7 +73,7 @@ export function skemaArah(p) {
 // Pemilih tata letak gambar: tanpa peta offline unggahan -> jalur lurus per baris (seperti gambar teknik PLN: baris lurus, kotak atribut
 // sejajar di bawah titik, tulisan jenis penghantar di atas garis dan jarak di bawah). Jalur merah terpisah (awal) memakai tata letak berarah.
 export function pilihSkema(p) {
-  if (p.petaOffline?.aktif) return buatSkema(p)
+  if (petaLatar(p)) return buatSkema(p) // ada peta latar (unggahan atau otomatis dari peta online): titik di posisi sebenarnya di atas peta
   if (p.points.some((q) => q.awal)) return skemaArah(p)
   const pp = { ...p, petaOffline: undefined, petaOtomatis: undefined }
   const siku = buatSkemaSiku(pp)

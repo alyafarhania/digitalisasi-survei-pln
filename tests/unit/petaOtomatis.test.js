@@ -5,10 +5,10 @@ import { petaLatar } from '../../src/lib/petaOffline'
 const pt = (lat, lng) => ({ id: `${lat}${lng}`, lat, lng })
 describe('latar peta otomatis', () => {
   it('tanpa 2 titik: tidak ada rencana', () => { expect(rencanaPeta({ points: [pt(-7.7, 110.6)] })).toBeNull() })
-  it('area minimum 400 m, pusat di tengah titik, zoom <= 16', () => {
+  it('area minimum 200 m, pusat di tengah titik, zoom <= 19', () => {
     const rc = rencanaPeta({ points: [pt(-7.7000, 110.6000), pt(-7.7010, 110.6010)] })
     expect(rc.widthM).toBeGreaterThanOrEqual(LEBAR_MIN_M)
-    expect(rc.center.lat).toBeCloseTo(-7.7005, 5); expect(rc.z).toBeLessThanOrEqual(16)
+    expect(rc.center.lat).toBeCloseTo(-7.7005, 5); expect(rc.z).toBeLessThanOrEqual(19)
   })
   it('jalur panjang: area melebar dan semua titik termuat', () => {
     const rc = rencanaPeta({ points: [pt(-7.70, 110.60), pt(-7.72, 110.64)], pointsBongkar: [pt(-7.705, 110.61)] })

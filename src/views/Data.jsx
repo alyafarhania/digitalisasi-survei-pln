@@ -23,7 +23,7 @@ export default function Data({ go, opt, onLeave }) {
   const simpan = () => {
     const { ulp, dayaLama, feeder, gi, subsistem, ...d } = f
     const kode = add({ ...d, nomor: d.nomor || undefined, daya: Number(d.daya) || 0,
-      meta: { noGambar: '', skala: '1 : 2000', perihal: d.jenis, digambar: '', diperiksa: '', diketahui: '', disetujui: '', ulp, dayaLama, feeder, gi, subsistem } })
+      meta: { noGambar: '', skala: '1 : 4000', perihal: d.jenis, digambar: '', diperiksa: '', diketahui: '', disetujui: '', ulp, dayaLama, feeder, gi, subsistem } })
     go('peta', null, kode)
   }
   const first = p?.points?.[0]

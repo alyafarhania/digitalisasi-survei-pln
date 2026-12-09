@@ -2,14 +2,14 @@
 // Gambar dirakit dari tile peta menutupi area semua titik (+ ruang di sekelilingnya), disimpan di IndexedDB
 // (sama seperti peta offline) dan metadatanya di project.petaOtomatis = { id, w, h, widthM, center, sig, aktif: true }.
 // Dengan begitu tata letak gambar, PNG, dan Excel memakai jalur latar yang sama dengan peta offline unggahan.
-import { LAYERS, getTile, putTile, LATAR_GAMBAR } from './offlineTiles'
+import { LAYERS, getTile, putTile } from './offlineTiles'
 import { petaPut, petaGet } from './petaOffline'
 
 const M_LAT = 110574, M_LNG = 111320, KELILING = 40075016.686
 export const ASPEK = 1.15      // lebar : tinggi gambar latar (mendekati area gambar pada lembar)
-export const LEBAR_MIN_M = 400 // lebar area minimum
+export const LEBAR_MIN_M = 200 // lebar area minimum
 export const PX_TARGET = 1500  // lebar mosaik yang dituju (piksel)
-const Z_MAKS = 16              // zoom tertinggi yang tersedia pada peta Esri Light Gray
+const Z_MAKS = 19              // zoom tertinggi peta jalan berwarna (sama dengan tampilan "Peta" di web)
 
 const rad = (d) => (d * Math.PI) / 180
 // Piksel global web-mercator pada zoom z
@@ -27,12 +27,12 @@ export function rencanaPeta(p) {
   const center = { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 }
   const cos = Math.cos(rad(center.lat))
   const spanE = (maxLng - minLng) * M_LNG * cos, spanN = (maxLat - minLat) * M_LAT
-  const widthM = Math.max(LEBAR_MIN_M, spanE * 1.6, spanN * 1.6 * ASPEK)
+  const widthM = Math.max(LEBAR_MIN_M, spanE * 1.3, spanN * 1.3 * ASPEK)
   const pxPerM = (z) => (256 * 2 ** z) / (KELILING * cos)
   let z = Z_MAKS; while (z > 3 && widthM * pxPerM(z - 1) >= PX_TARGET) z--
   const bulat = (v, n) => Math.round(v / n) * n
   // tanda tangan kasar: titik yang bergeser sedikit tidak memicu pembuatan ulang gambar
-  const sig = ['v2', bulat(center.lat, 0.0002).toFixed(4), bulat(center.lng, 0.0002).toFixed(4), Math.round(widthM / 50) * 50].join('|')
+  const sig = ['v4', bulat(center.lat, 0.0002).toFixed(4), bulat(center.lng, 0.0002).toFixed(4), Math.round(widthM / 50) * 50].join('|')
   return { center, widthM, z, sig }
 }
 
@@ -88,7 +88,7 @@ function gambarJalan(g, jalan, z, x0, y0, k, W) {
 
 // Rakit gambar latar. Mengembalikan { blob, w, h } atau null bila tile tidak bisa dimuat (offline & belum tersimpan).
 export async function rakitGambar(rc) {
-  const LY = LATAR_GAMBAR, z = rc.z, n = 2 ** z
+  const LY = LAYERS.peta, z = rc.z, n = 2 ** z
   const { dLat, dLng } = batas(rc.center, rc.widthM, ASPEK * 1000, 1000)
   const x0 = gx(rc.center.lng - dLng, z), x1 = gx(rc.center.lng + dLng, z), y0 = gy(rc.center.lat + dLat, z), y1 = gy(rc.center.lat - dLat, z)
   const sw = x1 - x0, sh = y1 - y0
@@ -96,23 +96,20 @@ export async function rakitGambar(rc) {
   const W = Math.round(sw * k), H = Math.round(sh * k)
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d'); g.fillStyle = '#F3F3F1'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'
-  const jalan = await ambilJalan(rc.center.lat - dLat, rc.center.lng - dLng, rc.center.lat + dLat, rc.center.lng + dLng).catch(() => null)
-  if (jalan?.length) {
-    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, H) // jalan saja di atas putih
-    gambarJalan(g, jalan, z, x0, y0, k, W)
-  } else {
-    // cadangan: jalan tidak bisa diambil -> peta dasar
-    const tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x1 - 1e-6) / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor((y1 - 1e-6) / 256)
-    const jobs = []
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      if (ty < 0 || ty >= n) continue
-      const tw = ((tx % n) + n) % n
-      jobs.push(ambilTile(LY.url(z, tw, ty)).then((b) => createImageBitmap(b)).then((bmp) => g.drawImage(bmp, (tx * 256 - x0) * k, (ty * 256 - y0) * k, 256 * k, 256 * k)).then(() => 1, () => 0))
-    }
-    const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0)
-    if (!ok) return null
+  // gambar peta jalan berwarna (tile yang sama dengan tampilan "Peta" di web); sumber cadangan dicoba bila yang utama gagal
+  const sumber = [LY.url, ...(LY.alt || [])]
+  const tx0 = Math.floor(x0 / 256), tx1 = Math.floor((x1 - 1e-6) / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor((y1 - 1e-6) / 256)
+  const jobs = []
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    if (ty < 0 || ty >= n) continue
+    const tw = ((tx % n) + n) % n
+    const coba = async () => { for (const u of sumber) { try { return await createImageBitmap(await ambilTile(u(z, tw, ty))) } catch { /* sumber berikutnya */ } } throw new Error('tile') }
+    jobs.push(coba().then((bmp) => g.drawImage(bmp, (tx * 256 - x0) * k, (ty * 256 - y0) * k, 256 * k, 256 * k)).then(() => 1, () => 0))
   }
-  g.font = '12px Arial'; g.fillStyle = 'rgba(0,0,0,.55)'; g.textAlign = 'right'; g.fillText(jalan?.length ? 'Jalan © OpenStreetMap contributors' : LY.attr, W - 6, H - 6)
+  const ok = (await Promise.all(jobs)).reduce((a, b) => a + b, 0)
+  if (!ok) return null
+  g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(0, 0, W, H) // dipucatkan supaya garis merah, kotak, dan tulisan tetap jelas di atas peta
+  g.font = '12px Arial'; g.fillStyle = 'rgba(0,0,0,.55)'; g.textAlign = 'right'; g.fillText(LY.attr, W - 6, H - 6)
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
   return blob ? { blob, w: W, h: H } : null
 }
