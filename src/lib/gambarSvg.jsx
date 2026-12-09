@@ -125,7 +125,7 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
                 <text x={RIGHT + half * 1.5} y={yBP + 11} textAnchor="middle" fontWeight="700" fill={C_BONGKAR}>Bongkar</text>
                 {[0, half].flatMap((o, k) => [['Kode', o + 5, 'start'], ['Sat', o + 100, 'middle'], ['Vol', o + half - 5, 'end']].map(([t, x, a]) => <text key={k + t} x={RIGHT + x} y={yBP + 25} textAnchor={a} fontSize="9.5" fontWeight="700" fill={k ? C_BONGKAR : C_BARU}>{t}</text>))}
                 {Array.from({ length: nRow }).map((_, i) => {
-                  const a = pasang[i], b = bongkar[i]
+                  const a = fotos ? null : pasang[i], b = fotos ? null : bongkar[i] // lembar foto: tabel pasang/bongkar dikosongkan
                   return (
                     <g key={i} transform={`translate(${RIGHT},${yRow + i * RH})`}>
                       <rect width={PW} height={RH} fill="#fff" stroke="#222" strokeWidth="0.6" />
