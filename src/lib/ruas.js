@@ -29,16 +29,32 @@ export function jaringanKons(x) {
   return null
 }
 const dibawa = (p) => new Set((p.konsBaru || []).map(jaringanKons).filter(Boolean))
-// jaringan tambahan yang digambar sejajar pada ruas: ada di konstruksi tambahan KEDUA ujungnya
+// Konstruksi tambahan JTR tidak digambar sebagai garis sepanjang jalur, hanya simbol kecil di atas garis pada titiknya.
+// Tambahan JTM (mis. JTM 1 Fasa) digambar sejajar bila ada di KEDUA ujung ruas.
 export function tambahanRuas(s, jalur) {
   const a = dibawa(s.a), utama = garisJaringan(jaringanRuas(s, jalur))
-  return [...dibawa(s.b)].filter((j) => a.has(j) && garisJaringan(j) !== utama)
+  return [...dibawa(s.b)].filter((j) => !/JTR/.test(j) && a.has(j) && garisJaringan(j) !== utama)
 }
-// jaringan tambahan di titik yang belum tampak pada ruas mana pun: digambar sebagai simbol di titiknya
+// simbol jaringan tambahan di titik: JTR selalu; JTM hanya bila belum tampak sebagai garis
 export function simbolTitik(p, ruas, jalur) {
   const tampak = new Set()
   ruas.filter((s) => s.a.id === p.id || s.b.id === p.id).forEach((s) => [jaringanRuas(s, jalur), ...tambahanRuas(s, jalur)].forEach((j) => tampak.add(garisJaringan(j))))
-  return [...new Set([...dibawa(p)].map(garisJaringan))].filter((g) => !tampak.has(g))
+  return [...new Set([...dibawa(p)].map(garisJaringan))].filter((g) => g.startsWith('jtr') || !tampak.has(g))
+}
+
+// Posisi simbol kecil: sejajar garis titik itu, sedikit di atasnya, bergeser ke arah titik sebelah.
+// xy(titik) memberi posisi di layar/gambar (y ke bawah). Hasil: geser dari titik (dx, dy) dan sudut putar.
+export function letakSimbol(p, ruas, xy, maju, naik) {
+  const s = ruas.find((r) => r.a.id === p.id) || ruas.find((r) => r.b.id === p.id)
+  let ux = 1, uy = 0, m = 0
+  if (s) {
+    const a = xy(p), b = xy(s.a.id === p.id ? s.b : s.a), l = Math.hypot(b.x - a.x, b.y - a.y)
+    if (l) { ux = (b.x - a.x) / l; uy = (b.y - a.y) / l; m = Math.min(maju, l / 2) }
+  }
+  let sudut = (Math.atan2(uy, ux) * 180) / Math.PI
+  if (sudut > 90) sudut -= 180; if (sudut <= -90) sudut += 180
+  const r = (sudut * Math.PI) / 180
+  return { dx: ux * m + Math.sin(r) * naik, dy: uy * m - Math.cos(r) * naik, sudut }
 }
 
 // Rekapitulasi: konstruksi baru (utama + tambahan) dikelompokkan per kode; rincian titik tetap ada

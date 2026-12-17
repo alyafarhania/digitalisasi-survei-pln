@@ -1,6 +1,6 @@
 import { spans } from './rab'
 import { sisi, sisiMasuk } from './shared/topologi'
-import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik } from './ruas'
+import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik, letakSimbol } from './ruas'
 import { isTajam } from '../store'
 import { keGambar, petaLatar } from './petaOffline'
 import { Sym, C_BARU, C_EKS, C_BONGKAR, colorOf, statusOf, equipSym, tiangSym, lineSymOf } from './symbols'
@@ -354,7 +354,6 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                         return (
                           <g key={l}>
                             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={l === 'jtr3' ? 3.4 : l === 'jtr1' ? 1.6 : 2} strokeDasharray={l === 'jtm1' ? '8 5' : ''} />
-                            {/jtr/.test(l) && [0.22, 0.3, 0.78].map((f) => { const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f; return <line key={f} x1={x - 3} y1={y + 4} x2={x + 3} y2={y - 4} stroke={c} strokeWidth="1.4" /> })}
                           </g>
                         )
                       })}
@@ -389,7 +388,10 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     <Sym t={tiangSym(pt)} s={st} x={x} y={y} k={1.1} n={`Simbol tiang ${pt.nomor || `T${i + 1}`}`} />
                     {onSelect && <circle cx={x} cy={y} r="22" fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onSelect(pt.id)} />}
                     {eq && <Sym t={eq} s={st} x={ex} y={ey} k={1.05} n={`Simbol peralatan ${pt.nomor || `T${i + 1}`}`} />}
-                    {simbolTitik(pt, ruas, p.jalur).map((l, k) => <Sym key={l} t={l} s="baru" x={x - box[i].u.x * ((eq ? 46 : 22) + k * 11)} y={y - box[i].u.y * ((eq ? 46 : 22) + k * 11)} k={0.8} n={`Simbol jaringan tambahan ${pt.nomor || `T${i + 1}`}`} />)}
+                    {simbolTitik(pt, ruas, p.jalur).map((l, k) => {
+                      const o = letakSimbol(pt, ruas, (q) => P[pts.indexOf(q)], 34, 13 + k * 13)
+                      return <g key={l} transform={`translate(${x + o.dx},${y + o.dy}) rotate(${o.sudut})`}><rect x="-20" y="-6" width="40" height="12" rx="2" fill="#fff" /><Sym t={l} s="baru" k={0.85} n={`Simbol jaringan tambahan ${pt.nomor || `T${i + 1}`}`} /></g>
+                    })}
                     <g data-xl={`Keterangan ${pt.nomor || `T${i + 1}`}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                       <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
                       <text x={BOX_W / 2} y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>

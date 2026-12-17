@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import { Icon } from './ui'
 import { isTajam } from '../store'
 import { sisi } from '../lib/shared/topologi'
-import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik } from '../lib/ruas'
+import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik, letakSimbol } from '../lib/ruas'
 import { Sym, colorOf, symOfPoint, statusOf, lineSymOf, C_BONGKAR } from '../lib/symbols'
 import { getTile, LAYERS, MAX_ZOOM, getLayerPref, setLayerPref } from '../lib/offlineTiles'
 
@@ -69,15 +69,19 @@ const pinIcon = (nama) => L.divIcon({
   iconSize: [32, 42], iconAnchor: [16, 42],
 })
 
-const poleIcon = (p, sel, s = 1, jaringan = []) => {
+const poleIcon = (p, sel, s = 1, jaringan = [], ruas = []) => {
   const c = colorOf(p.kondisi), size = Math.max(8, Math.round(22 * s)), n = (p.konsBaru || []).length
   const sd = Math.round(p.sudut || 0), tampilSudut = sd >= 1 && s >= 0.7
   const svg = renderToStaticMarkup(<svg width={size} height={size} viewBox="-17 -17 34 34"><Sym t={symOfPoint(p)} s={statusOf(p.kondisi)} k={1.25} /></svg>)
   const label = s >= 0.45 && p.nomor
     ? `<span style="background:${c};font-size:${(9 * s).toFixed(1)}px;padding:${(0.5 * s).toFixed(1)}px ${(4 * s).toFixed(1)}px;top:${Math.round(-11 * s)}px;border-radius:${Math.round(4 * s)}px">${esc(p.nomor)}${tampilSudut ? ` · ${sd}°` : ''}</span>` : ''
   const badge = n && s >= 0.6 ? `<i class="pole-kb" style="font-size:${(8 * s).toFixed(1)}px;min-width:${Math.round(12 * s)}px;height:${Math.round(12 * s)}px;right:-5px;top:-5px">+${n}</i>` : ''
-  // simbol jaringan tambahan yang belum tampak sebagai garis (mis. JTR 1 Fasa di satu tiang)
-  const net = jaringan.length && s >= 0.45 ? `<em class="pole-net">${jaringan.map((l) => renderToStaticMarkup(<svg width={Math.round(30 * s)} height={Math.round(11 * s)} viewBox="-27 -10 54 20"><Sym t={l} s="baru" /></svg>)).join('')}</em>` : ''
+  // jaringan tambahan (mis. JTR di satu tiang): simbol kecil sejajar garis, sedikit di atasnya
+  const layar = (q) => ({ x: q.lng * Math.cos((q.lat * Math.PI) / 180) * 1e7, y: -q.lat * 1e7 }) // skala besar: hanya arahnya yang dipakai
+  const net = s >= 0.45 ? jaringan.map((l, k) => {
+    const o = letakSimbol(p, ruas, layar, 30 * s, (12 + k * 12) * s)
+    return `<em class="pole-net" style="transform:translate(-50%,-50%) translate(${o.dx.toFixed(1)}px,${o.dy.toFixed(1)}px) rotate(${o.sudut.toFixed(1)}deg)">${renderToStaticMarkup(<svg width={Math.round(40 * s)} height={Math.round(15 * s)} viewBox="-27 -10 54 20"><Sym t={l} s="baru" /></svg>)}</em>`
+  }).join('') : ''
   return L.divIcon({ className: 'pole-wrap', html: `<div class="pole ${sel ? 'sel' : ''}" style="width:${size}px;height:${size}px">${svg}${label}${badge}${net}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
 }
 const crossIcon = (type, s = 1) => {
@@ -155,12 +159,18 @@ export default function MapView({ project, selected, onSelect, mode, running, on
     const m = (px * 156543.03392 * k) / 2 ** zoom, dLt = (ny * m) / 110574, dLg = (nx * m) / (111320 * k)
     return [[a.lat + dLt, a.lng + dLg], [b.lat + dLt, b.lng + dLg]]
   }
+  const coretan = ([a, b], c, key) => {
+    const k = Math.cos((a[0] * Math.PI) / 180), dx = (b[1] - a[1]) * k, dy = b[0] - a[0], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l
+    const px = (156543.03392 * k) / 2 ** zoom, f = Math.max(0.6, s) // meter per piksel layar
+    const titik = (maju, sisi) => [(a[0] + b[0]) / 2 + ((uy * maju + ux * sisi) * f * px) / 110574, (a[1] + b[1]) / 2 + ((ux * maju - uy * sisi) * f * px) / (111320 * k)]
+    return [-7, 0, 7].map((o) => <Polyline key={key + 'c' + o} interactive={false} positions={[titik(o - 3, -5), titik(o + 3, 5)]} pathOptions={{ color: c, weight: 1.6 }} />)
+  }
   // garis menurut legenda: 1 Fasa JTM putus-putus; JTR tipis/tebal bergaris silang
   const garis = (key, pos, l, c, w) => {
     const jtr = l.startsWith('jtr')
     return [
       <Polyline key={key} positions={pos} pathOptions={{ color: c, weight: Math.max(1.5, (jtr ? (l === 'jtr1' ? 2.5 : w + 1.5) : w) * s), dashArray: l === 'jtm1' ? '10 6' : undefined }} />,
-      ...(jtr ? [<Polyline key={key + 't'} positions={pos} interactive={false} pathOptions={{ color: c, weight: Math.max(5, 11 * s), dashArray: '2 16', lineCap: 'butt' }} />] : []),
+      ...(jtr ? coretan(pos, c, key) : []),
     ]
   }
   // saat menambah titik, marker jalur lain tidak menangkap ketukan supaya titik baru bisa diletakkan tepat di atasnya
@@ -199,7 +209,7 @@ export default function MapView({ project, selected, onSelect, mode, running, on
       })}
       {ptsB.slice(1).map((p, i) => <Polyline key={'bl' + p.id} positions={[gb(ptsB[i]), gb(p)]} pathOptions={{ color: C_BONGKAR, weight: Math.max(1.5, 4 * s), dashArray: lineSymOf(p.konduktor, project.jalur) === 'jtm1' ? '10 6' : undefined }} interactive={false} />)}
       {pts.map((p) => (
-        <Marker key={p.id} position={[p.lat, p.lng]} icon={poleIcon(p, selected === p.id, s, simbolTitik(p, ruas, project.jalur))} draggable={!!onMove} interactive={bisaKlik('baru')}
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={poleIcon(p, selected === p.id, s, simbolTitik(p, ruas, project.jalur), ruas)} draggable={!!onMove} interactive={bisaKlik('baru')}
           eventHandlers={{ click: (e) => { e.originalEvent?.stopPropagation?.(); mode === 'hapus' && running ? onDelete(p.id) : onSelect(p.id) }, dragend: (e) => onMove && onMove(p.id, e.target.getLatLng()) }} />
       ))}
       {ptsB.map((p) => (

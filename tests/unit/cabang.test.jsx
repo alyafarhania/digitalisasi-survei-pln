@@ -45,7 +45,7 @@ describe('cabang', () => {
     expect(kodeList(JTR)).toContain(r.points[1].kode)
     expect(r.points[0].grup).toBeUndefined()
   })
-  it('konstruksi tambahan: rekap per kode, tabel gambar digabung, garis sejajar / simbol titik', () => {
+  it('konstruksi tambahan: rekap per kode, tabel gambar digabung, JTR cukup simbol kecil di titik', () => {
     const k = (kode) => ({ id: Math.random(), grup: JTR, kode, jaringan: 'JTR 1 Fasa' })
     const p = [T('T1', 0, 0, { konsBaru: [k('CJ5')] }), T('T2', 5, 0, { konsBaru: [k('CJ5'), k('CJ5')] }), T('T3', 10)]
     const rekap = rekapKonstruksi(p, J)
@@ -54,8 +54,8 @@ describe('cabang', () => {
     expect(rekap[0].nama).toMatch(/JTR 1 Fasa Beton/)
     expect(ringkasPasang({ points: p }).pasang.filter((x) => x.kode === 'CJ5')).toHaveLength(1)
     const ruas = sisi(p)
-    expect(tambahanRuas(ruas[0], J)).toEqual(['JTR 1 Fasa'])
-    expect(simbolTitik(p[1], ruas, J)).toEqual([])
+    expect(tambahanRuas(ruas[0], J)).toEqual([])
+    expect(simbolTitik(p[1], ruas, J)).toEqual(['jtr1'])
     expect(simbolTitik(p[0], sisi([p[0]]), J)).toEqual(['jtr1'])
   })
   it('gambar bercabang memakai posisi sebenarnya', () => {

@@ -461,7 +461,7 @@ fieldset.ro:disabled{opacity:.72}fieldset.ro:disabled .leaflet-container{cursor:
 .sb-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .sb-list li{display:grid;grid-template-columns:auto 64px 1fr auto;gap:6px;align-items:center;font-size:12.5px}
 .sb-list .rin{min-width:0}
-.pole em.pole-net{position:absolute;left:50%;top:100%;transform:translateX(-50%);display:flex;flex-direction:column;background:rgba(255,255,255,.9);border-radius:4px;line-height:0;padding:1px 2px}
+.pole em.pole-net{position:absolute;left:50%;top:50%;line-height:0;pointer-events:none;background:rgba(255,255,255,.9);border-radius:3px}
 .rekap{margin-top:14px}.rekap-wrap{overflow-x:auto}
 .rekap table{width:100%;border-collapse:collapse;font-size:13px}
 .rekap th,.rekap td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-strong)}
