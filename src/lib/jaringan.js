@@ -9,6 +9,8 @@ export const DASH_1_FASA = '8 5'
 export const jaringanOf = (jalur = '') => (/JTM 1 FASA/i.test(jalur) ? 'JTM 1 Fasa' : 'JTM 3 Fasa')
 export const konstruksiOf = (jalur = '') => (/BESI/i.test(jalur) ? 'Besi' : /BETON/i.test(jalur) ? 'Beton' : null)
 export const jalurOf = (jaringan, konstruksi) => `KONSTRUKSI ${jaringan.toUpperCase()} PADA TIANG ${konstruksi.toUpperCase()}`
+// isi dropdown "Jenis jaringan (standar konstruksi)" di Data Pelanggan
+export const PILIHAN_JALUR = JARINGAN.flatMap((j) => KONSTRUKSI.map((k) => jalurOf(j, k)))
 export const dashJaringan = (jalur) => (jaringanOf(jalur) === 'JTM 1 Fasa' ? DASH_1_FASA : undefined)
 
 // Nama jenis tiang mengikuti konstruksi project (ukuran tiang tetap), mis. "Tiang Beton 12M-350" -> "Tiang Besi 12M-350"
