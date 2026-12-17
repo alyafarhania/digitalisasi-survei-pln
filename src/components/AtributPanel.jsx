@@ -3,6 +3,7 @@ import { Combo, Icon } from './ui'
 import { MASTER, kodeList, grupJtr, grupList, grupLabel, kodeOptions } from '../lib/konstruksi'
 import { sudutDalam, isTajamPoint, BATAS_SUDUT_DALAM } from '../lib/tajam'
 import { dist } from '../lib/geo'
+import { tiangSesuai, konstruksiOf } from '../lib/jaringan'
 
 const KONDISI = ['Baru', 'Eksisting', 'Bongkar']
 const F = ({ label, hint, full, children }) => <div className={`fld ${full ? 'full' : ''}`}><label>{label}</label>{children}{hint && <span className="hint">{hint}</span>}</div>
@@ -76,7 +77,7 @@ export default function AtributPanel({ project, index, onIndex, onChange, onDele
         </div>
         <div className="grid g2">
           <F label="Nomor tiang" hint="Diketik surveyor"><input className="rin" value={p.nomor || ''} onChange={(e) => set('nomor')(e.target.value)} /></F>
-          <F label="Jenis tiang"><Combo value={p.jenisTiang} onChange={set('jenisTiang')} options={MASTER.tiang.map((t) => t.nama)} /></F>
+          <F label="Jenis tiang" hint={konstruksiOf(project.jalur) ? `Konstruksi ${konstruksiOf(project.jalur)} (dari Data Pelanggan)` : undefined}><Combo value={p.jenisTiang} onChange={set('jenisTiang')} options={[...new Set(MASTER.tiang.map((t) => tiangSesuai(t.nama, project.jalur)))]} /></F>
           <F label="Jenis peralatan"><Combo value={p.peralatan} onChange={set('peralatan')} options={MASTER.peralatan.map((t) => t.nama)} placeholder="Ketik untuk mencari…" /></F>
           <F label="Jenis konduktor"><Combo value={p.konduktor} onChange={set('konduktor')} options={MASTER.konduktor.map((t) => ({ v: t.nama, l: `${t.nama} · ${t.kelompok_garis} ${t.fasa} fasa` }))} /></F>
           <F label="Sudut belokan (°)" hint={`Otomatis dari titik sebelum & sesudah · sudut dalam ${sudutDalam(p)}°${tajam ? ' (terlalu tajam)' : ''}`}><input className="rin auto" readOnly value={sudutText(p, project.points, index)} aria-label="Sudut belokan otomatis" /></F>

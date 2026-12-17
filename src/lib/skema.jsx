@@ -340,10 +340,10 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                   let anc = 'middle', mx2 = mx, my2 = my, ra2 = ra
                   if (sk.siku && Math.abs(B.x - A.x) < 1) { anc = 'start'; mx2 = A.x + 12; my2 = (A.y + B.y) / 2; ra2 = 0; yT = -2; yD = 16 } // segmen tegak: label di kanan garis (jalan di kiri)
                   const warn = isTajam(p, next) || isTajam(p, pt)
-                  const c = warn ? WARN : colorOf(next.kondisi), ls = lineSymOf(next.konduktor)
+                  const c = warn ? WARN : colorOf(next.kondisi), ls = lineSymOf(next.konduktor, p.jalur)
                   return (
                     <g key={'s' + i} data-xl={`Jalur ${pt.nomor || `T${i + 1}`} - ${next.nomor || `T${i + 2}`}`}>
-                      <LineVia via={via[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={next.kondisi === 'Bongkar' ? '2 6' : ls === 'jtm1' ? '8 5' : ''} />
+                      <LineVia via={via[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
                       <g transform={`translate(${mx2},${my2}) rotate(${ra2})`}>
                         {(ls === 'jtr1' || ls === 'jtr3') && len > 60 && [-14, 0, 14].map((o) => <line key={o} x1={o - 3} y1={5} x2={o + 3} y2={-5} stroke={c} strokeWidth="1.5" />)}
                         {len > 48 && <><text x="0" y={yT} textAnchor={anc} fontSize="12" fill={c}>{shortKond(next.konduktor)}</text>
@@ -389,7 +389,7 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     if (next) {
                       const A = PB[i], B = PB[i + 1], vi = viaB[i], mx = vi ? vi[0].x + (vi[0].x > A.x ? -46 : 46) : (A.x + B.x) / 2, my = (A.y + B.y) / 2
                       const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI, ra = vi ? 0 : readable(ang)
-                      const len = Math.hypot(B.x - A.x, B.y - A.y), ls = lineSymOf(next.konduktor)
+                      const len = Math.hypot(B.x - A.x, B.y - A.y), ls = lineSymOf(next.konduktor, p.jalur)
                       return (
                         <g key={'bs' + i} data-xl={`Jalur bongkar ${nama} - ${next.nomor || `B${i + 2}`}`}>
                           {sk.runsB?.[i]

@@ -1,4 +1,5 @@
 import { LEGEND, Sym, C_BARU, C_EKS, C_BONGKAR } from './symbols'
+import { dashJaringan } from './jaringan'
 import { RIGHT, PW, TABEL_BARIS, RH, BOX_W, buatSkema, SkemaIsi, ringkasPasang } from './skema'
 
 export const W = RIGHT + PW, VW = RIGHT - 10
@@ -113,7 +114,7 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
                       <rect width={PW} height={LH} fill="#fff" stroke="#222" strokeWidth="0.7" />
                       <line x1="28" x2="28" y2={LH} stroke="#222" strokeWidth="0.5" /><line x1="178" x2="178" y2={LH} stroke="#222" strokeWidth="0.5" />
                       <text x="14" y="10" textAnchor="middle" fontSize="10">{i + 1}</text><text x="103" y="10.5" textAnchor="middle" fontSize="10">{nama}</text>
-                      <line data-xl={`Garis ${nama}`} x1="190" y1={LH / 2} x2="290" y2={LH / 2} stroke={warna} strokeWidth="2.4" />
+                      <line data-xl={`Garis ${nama}`} x1="190" y1={LH / 2} x2="290" y2={LH / 2} stroke={warna} strokeWidth="2.4" strokeDasharray={dashJaringan(p.jalur)} />
                     </g>
                   )
                 })}

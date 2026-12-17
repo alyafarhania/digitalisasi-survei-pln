@@ -19,7 +19,7 @@ export function symMarkup(kode, status = 'baru') {
   const c = colorOfStatus(status), sw = 1.8
   const X = `<path d="M-4.6-4.6L4.6 4.6M4.6-4.6L-4.6 4.6" stroke="${c}" stroke-width="${sw}"/>`
   const slashes = (w) => [-7, 0, 7].map((a) => `<line x1="${a - 3}" y1="${w ? 5 : 4}" x2="${a + 3}" y2="${w ? -5 : -4}" stroke="${c}" stroke-width="1.4"/>`).join('')
-  if (status === 'bongkar' && !['jtm3', 'jtm1', 'jtr1', 'jtr3', 'vang'].includes(kode))
+  if (status === 'bongkar' && !['tiangBesi', 'jtm3', 'jtm1', 'jtr1', 'jtr3', 'vang'].includes(kode))
     return `<circle r="7" fill="#fff" stroke="${c}" stroke-width="${sw}"/>${X}`
   switch (kode) {
     case 'tiangBeton': return `<circle r="7" fill="#fff" stroke="${c}" stroke-width="${sw}"/>${X}`

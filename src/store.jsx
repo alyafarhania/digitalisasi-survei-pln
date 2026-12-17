@@ -3,6 +3,7 @@ import { createRealtime } from './lib/realtime'
 import { api } from './lib/api'
 import { deflection } from './lib/geo'
 import { pickKode } from './lib/konstruksi'
+import { samakanTiang, namaUlp } from './lib/jaringan'
 import { isTajamPoint } from './lib/tajam'
 import { demoProject } from './lib/seed'
 import { useAuth } from './lib/authContext'
@@ -21,14 +22,17 @@ function load() {
     if (raw) {
       const s = JSON.parse(raw)
       // skala gambar standar sekarang 1 : 4000 (bawaan lama 1 : 500 / 1 : 2000 ikut diperbarui) (project lama yang masih memakai bawaan lama 1 : 500 ikut diperbarui)
-      return { ...s, projects: (s.projects || []).map((p) => (p.meta?.skala === '1 : 500' || p.meta?.skala === '1 : 2000' ? { ...p, meta: { ...p.meta, skala: '1 : 4000' } } : p)) }
+      return { ...s, projects: (s.projects || []).map((p) => (p.meta?.skala === '1 : 500' || p.meta?.skala === '1 : 2000' ? { ...p, meta: { ...p.meta, skala: '1 : 4000' } } : p))
+        .map((p) => (p.meta?.ulp === 'ULP Klaten' && p.status !== 'Selesai' ? { ...p, meta: { ...p.meta, ulp: namaUlp(p.meta.ulp) } } : p))
+        .map(samakanTiang) }
     }
   } catch { /* abaikan */ }
   return { projects: [], activeId: null }
 }
 
 // Hitung ulang sudut & kode otomatis. Kode yang diubah manual (kodeManual) tidak ditimpa.
-export function recompute(project) {
+export function recompute(awal) {
+  const project = samakanTiang(awal) // jenis tiang selalu mengikuti konstruksi di Data Pelanggan
   const pts = project.points.map((p, i, a) => {
     const sudut = deflection(p.awal ? undefined : a[i - 1], p, a[i + 1]?.awal ? undefined : a[i + 1]) // jalur merah baru (awal) tidak tersambung ke titik sebelumnya
     return { ...p, sudut, kode: pickKode(sudut, project.jalur) }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useApp, isTajam } from '../store'
 import { Icon } from '../components/ui'
 import Empty from './Empty'
+import { dashJaringan } from '../lib/jaringan'
 import { Sym, LEGEND, C_BARU, C_BONGKAR } from '../lib/symbols'
 import { JALUR_LEGEND } from '../lib/gambarSvg'
 import { RIGHT, TABEL_BARIS, buatSkema, ringkasPasang } from '../lib/skema'
@@ -74,7 +75,7 @@ function Inner({ go }) {
             ))}
               {JALUR_LEGEND.map(([nama, warna], j) => (
                 <tr key={nama}><td>{LEGEND.length + j + 1}</td><td>{nama}</td>
-                  <td colSpan={2}><svg width="76" height="14" viewBox="0 0 76 14"><line x1="6" y1="7" x2="70" y2="7" stroke={warna} strokeWidth="2.6" /></svg></td></tr>
+                  <td colSpan={2}><svg width="76" height="14" viewBox="0 0 76 14"><line x1="6" y1="7" x2="70" y2="7" stroke={warna} strokeWidth="2.6" strokeDasharray={dashJaringan(p.jalur)} /></svg></td></tr>
               ))}</tbody></table>
           <div className="gp-h">Bongkar Pasang Konstruksi :</div>
           <table className="lg bp"><thead><tr><th colSpan={3} style={{ color: C_BARU }}>Pasang</th><th colSpan={3} style={{ color: C_BONGKAR }}>Bongkar</th></tr></thead>

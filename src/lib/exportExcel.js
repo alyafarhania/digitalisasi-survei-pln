@@ -65,7 +65,7 @@ export async function exportExcel(p, opsi = {}) {
     // ===== RAB: mengikuti sheet RAB pada contoh =====
     const thin = { style: 'thin' }, med = { style: 'medium' }, F = { name: 'Calibri', size: 11 }, FB = { ...F, bold: true }
     ;[5.3, 50.7, 17.7, 8.7, 7.7, 12.7, 16.7, 16.7, 16.7, 16.7].forEach((w, i) => (r.getColumn(i + 1).width = w))
-    r.getCell('B1').value = 'PT. PLN ( PERSERO )'; r.getCell('B2').value = (p.meta?.ulp ? `UP3 KLATEN - ${p.meta.ulp}` : 'UP3 KLATEN')
+    r.getCell('B1').value = 'PT. PLN ( PERSERO )'; r.getCell('B2').value = (p.meta?.ulp && p.meta.ulp !== 'UP3 Klaten' ? `UP3 KLATEN - ${p.meta.ulp}` : 'UP3 KLATEN')
     r.getCell('B1').font = r.getCell('B2').font = FB
     try { r.addImage(wb.addImage({ buffer: await bufDariUrl('/logo-pln.png'), extension: 'png' }), { tl: { col: 0.15, row: 0.15 }, ext: { width: 44, height: 21 } }) } catch { /* tanpa logo */ }
     r.mergeCells('A5:J5'); const jd = r.getCell('A5'); jd.value = 'RENCANA ANGGARAN BIAYA (RAB)'; jd.font = FB; jd.alignment = { horizontal: 'center' }

@@ -175,10 +175,10 @@ export default function MapView({ project, selected, onSelect, mode, running, on
         const c = colorOf(p.kondisi)
         return (
           <Polyline key={'l' + p.id} positions={[[pts[i].lat, pts[i].lng], [p.lat, p.lng]]}
-            pathOptions={{ color: warn ? WARN : c, weight: Math.max(1.5, (warn ? 6 : 4) * s), dashArray: p.kondisi === 'Bongkar' ? '2 8' : lineSymOf(p.konduktor) === 'jtm1' ? '10 6' : undefined }} />
+            pathOptions={{ color: warn ? WARN : c, weight: Math.max(1.5, (warn ? 6 : 4) * s), dashArray: lineSymOf(p.konduktor, project.jalur) === 'jtm1' ? '10 6' : undefined }} />
         )
       })}
-      {ptsB.slice(1).map((p, i) => <Polyline key={'bl' + p.id} positions={[gb(ptsB[i]), gb(p)]} pathOptions={{ color: C_BONGKAR, weight: Math.max(1.5, 4 * s), dashArray: lineSymOf(p.konduktor) === 'jtm1' ? '10 6' : undefined }} interactive={false} />)}
+      {ptsB.slice(1).map((p, i) => <Polyline key={'bl' + p.id} positions={[gb(ptsB[i]), gb(p)]} pathOptions={{ color: C_BONGKAR, weight: Math.max(1.5, 4 * s), dashArray: lineSymOf(p.konduktor, project.jalur) === 'jtm1' ? '10 6' : undefined }} interactive={false} />)}
       {pts.map((p) => (
         <Marker key={p.id} position={[p.lat, p.lng]} icon={poleIcon(p, selected === p.id, s)} draggable={!!onMove} interactive={bisaKlik('baru')}
           eventHandlers={{ click: (e) => { e.originalEvent?.stopPropagation?.(); mode === 'hapus' && running ? onDelete(p.id) : onSelect(p.id) }, dragend: (e) => onMove && onMove(p.id, e.target.getLatLng()) }} />
