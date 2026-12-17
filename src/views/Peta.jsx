@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react'
 import { useApp, isTajam } from '../store'
 import { useAuth } from '../lib/authContext'
 import { dist } from '../lib/geo'
+import { sisi, hubungkan, hapusTitik } from '../lib/shared/topologi'
+import { rekapKonstruksi } from '../lib/ruas'
 import MapView from '../components/MapView'
 import AtributPanel from '../components/AtributPanel'
 import Empty from './Empty'
@@ -18,6 +20,7 @@ function Inner({ go }) {
   const [jalur, setJalur] = useState('baru') // jalur aktif: 'baru' = pemasangan (merah), 'bongkar' = pembongkaran (ungu)
   const [crossType, setCrossType] = useState('Jalan')
   const [running, setRunning] = useState(false)
+  const [cabangDari, setCabangDari] = useState(null) // titik berikutnya menjadi cabang dari titik ini
   const [selId, setSelId] = useState(null)
   const [q, setQ] = useState('')
   const [fly, setFly] = useState(null)
@@ -41,10 +44,12 @@ function Inner({ go }) {
   // Titik baru otomatis tersambung ke titik terakhir pada jalur yang dipilih (merah: pemasangan, ungu: pembongkaran)
   const addPoint = (ll) => {
     const id = crypto.randomUUID(), b = jalur === 'bongkar'
+    // cabang: titik baru tersambung ke titik asal, bukan ke titik terakhir (kecuali titik asal memang yang terakhir)
+    const asal = !b && project.points.some((x) => x.id === cabangDari) && project.points[project.points.length - 1]?.id !== cabangDari ? cabangDari : null
     update(project.id, (p) => (b
       ? { ...p, pointsBongkar: [...(p.pointsBongkar || []), { id, lat: ll.lat, lng: ll.lng, nomor: `B${(p.pointsBongkar || []).length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Bongkar' }] }
-      : { ...p, points: [...p.points, { id, lat: ll.lat, lng: ll.lng, nomor: `T${p.points.length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Baru', ...(jalurBaru && p.points.length ? { awal: true } : {}) }] }))
-    if (!b) setJalurBaru(false)
+      : { ...p, points: ((pts) => (asal ? hubungkan(pts, asal, id) : pts))([...p.points, { id, lat: ll.lat, lng: ll.lng, nomor: `T${p.points.length + 1}`, jenisTiang: 'Tiang Beton 12M-350 daN+E', konduktor: 'AAAC 70 mm²', kondisi: 'Baru', ...(asal || (jalurBaru && p.points.length) ? { awal: true } : {}) }]) }))
+    if (!b) { setJalurBaru(false); setCabangDari(null) }
     setSelId(id)
   }
   const addCross = (ll) => {
@@ -52,15 +57,17 @@ function Inner({ go }) {
     const tinggi = crossType === 'SUTT' ? window.prompt('Tinggi lintasan (m):', '') || '' : ''
     update(project.id, (p) => ({ ...p, crossings: [...p.crossings, { id: crypto.randomUUID(), type: crossType, label, tinggi, lat: ll.lat, lng: ll.lng }] }))
   }
-  // Geser titik/penyeberangan yang sudah ditandai. Panjang manual di titik itu dan titik sesudahnya
-  // dikosongkan agar dihitung ulang dari jarak baru.
-  const geserTitik = (id, ll) => (x, i, arr) => (x.id === id ? { ...x, lat: ll.lat, lng: ll.lng, panjang: undefined } : arr[i - 1]?.id === id ? { ...x, panjang: undefined } : x)
+  // Geser titik/penyeberangan yang sudah ditandai. Panjang yang diedit manual tetap dipakai;
+  // jarak otomatis (ruas yang belum diedit) mengikuti posisi baru.
+  const geserTitik = (id, ll) => (x) => (x.id === id ? { ...x, lat: ll.lat, lng: ll.lng } : x)
   const movePoint = (id, ll, cross) => update(project.id, (p) => (cross
     ? { ...p, crossings: p.crossings.map((c) => (c.id === id ? { ...c, lat: ll.lat, lng: ll.lng } : c)) }
     : { ...p, points: p.points.map(geserTitik(id, ll)), ...(p.pointsBongkar ? { pointsBongkar: p.pointsBongkar.map(geserTitik(id, ll)) } : {}) }))
   // kedua jalur dikelola terpisah: hapus/ubah mencari titik di jalur mana pun
-  const del = (id, cross) => update(project.id, (p) => (cross ? { ...p, crossings: p.crossings.filter((c) => c.id !== id) } : { ...p, points: p.points.filter((x) => x.id !== id), ...(p.pointsBongkar ? { pointsBongkar: p.pointsBongkar.filter((x) => x.id !== id) } : {}) }))
+  const del = (id, cross) => update(project.id, (p) => (cross ? { ...p, crossings: p.crossings.filter((c) => c.id !== id) } : { ...p, points: hapusTitik(p.points, id), ...(p.pointsBongkar ? { pointsBongkar: hapusTitik(p.pointsBongkar, id) } : {}) }))
   const change = (id, patch) => update(project.id, (p) => ({ ...p, points: p.points.map((x) => (x.id === id ? { ...x, ...patch } : x)), ...(p.pointsBongkar ? { pointsBongkar: p.pointsBongkar.map((x) => (x.id === id ? { ...x, ...patch, kondisi: 'Bongkar' } : x)) } : {}) }))
+  const ubahTitik = (fn) => update(project.id, (p) => ({ ...p, points: fn(p.points) }))
+  const tandaiCabang = (id) => { setCabangDari(id); setMode('titik'); setJalur('baru'); setJalurBaru(false); setRunning(true); toast('Ketuk peta untuk menandai titik cabang baru.') }
   const hapusTerakhir = () => { const arr = jalur === 'bongkar' ? ptsB : project.points; arr.length && del(arr[arr.length - 1].id) }
 
 
@@ -128,7 +135,9 @@ function Inner({ go }) {
   }
   const modes = [['titik', 'pin', 'Titik'], ['silang', 'layers', 'Silang'], ['hapus', 'trash', 'Hapus']]
 
-  const panjangJalur = (arr) => arr.reduce((a, p, i) => a + (i && !p.awal ? Math.round(dist(arr[i - 1], p)) : 0), 0)
+  const panjangJalur = (arr) => sisi(arr).reduce((a, s) => a + s.panjang, 0) // termasuk cabang dan panjang yang diedit
+  const rekap = rekapKonstruksi(project.points, project.jalur)
+  const namaCabang = cabangDari && project.points.find((x) => x.id === cabangDari)?.nomor
   const total = panjangJalur(project.points), totalB = panjangJalur(ptsB)
   const tajam = project.points.filter((p) => isTajam(project, p)).length
   const selectPoint = (id) => { setSelId(id); setJalur(ptsB.some((x) => x.id === id) ? 'bongkar' : 'baru'); window.innerWidth < 1024 && setTimeout(() => document.getElementById('atribut')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }
@@ -161,11 +170,11 @@ function Inner({ go }) {
               </div>
             </div>
             {kal && <div className="chip live">● Kalibrasi: ketuk {calPts.length === 0 ? 'titik pertama' : 'titik kedua'} di peta</div>}
-            {running && !kal && <div className="chip live">● {mode === 'titik' ? `Ketuk peta untuk menambah titik ${jalur === 'bongkar' ? 'bongkar (ungu)' : 'pasang (merah)'}` : mode === 'silang' ? `Ketuk peta untuk menandai ${crossType}` : 'Ketuk objek untuk menghapus'}</div>}
+            {running && !kal && <div className="chip live">● {mode === 'titik' && namaCabang ? `Ketuk peta: titik cabang dari ${namaCabang}` : mode === 'titik' ? `Ketuk peta untuk menambah titik ${jalur === 'bongkar' ? 'bongkar (ungu)' : 'pasang (merah)'}` : mode === 'silang' ? `Ketuk peta untuk menandai ${crossType}` : 'Ketuk objek untuk menghapus'}</div>}
             <div className="map-bar">
               <i className={`rec ${running ? 'live' : ''}`} />
               <button className="btn sm" disabled={running} onClick={() => { setRunning(true); markGuide(project.id, 'peta:mulai') }}>Mulai</button>
-              <button className="btn sm ghost" disabled={!running} onClick={() => { setRunning(false); markGuide(project.id, 'peta:selesai'); toast('Tagging selesai. Lanjut ke langkah Gambar.') }}>Selesai</button>
+              <button className="btn sm ghost" disabled={!running} onClick={() => { setRunning(false); setCabangDari(null); markGuide(project.id, 'peta:selesai'); toast('Tagging selesai. Lanjut ke langkah Gambar.') }}>Selesai</button>
             </div>
             <div className="map-ctrl">
               <button className="fab" title="Tambah titik dari GPS" aria-label="Tambah titik dari GPS" onClick={useGps}><Icon n="nav" size={22} /></button>
@@ -183,12 +192,23 @@ function Inner({ go }) {
             <div className="stat"><b style={{ color: '#9B30D9' }}>{totalB.toLocaleString('id-ID')} m</b><span>Total jalur bongkar</span></div>
             <div className="stat"><b>{tajam}</b><span>Belokan tajam (sudut dalam &lt; {BATAS_SUDUT_DALAM}°)</span></div>
           </div>
+          {rekap.length > 0 && (
+            <div className="card rekap">
+              <div className="card-h"><h2>Rekapitulasi konstruksi</h2><span className="sub">{rekap.reduce((a, r) => a + r.jumlah, 0)} unit</span></div>
+              <div className="card-b rekap-wrap">
+                <table>
+                  <thead><tr><th>Kode Konstruksi</th><th>Nama Konstruksi</th><th>Jumlah</th><th>Titik</th></tr></thead>
+                  <tbody>{rekap.map((r) => <tr key={r.kode}><td><b>{r.kode}</b></td><td>{r.nama}</td><td>{r.jumlah}</td><td>{r.titik.join(', ')}</td></tr>)}</tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
         {adaTerpilih && (
           <aside id="atribut" className="atr-side" aria-label="Atribut titik">
             <button type="button" className="atr-x" aria-label="Tutup panel atribut" title="Tutup" onClick={() => setSelId(null)}><Icon n="x" size={16} /></button>
             <AtributPanel project={{ ...project, points: daftarSel }} bongkar={terpilihB} index={idx} onIndex={(i) => setSelId(daftarSel[i].id)} onChange={change}
-              onDelete={(id) => { del(id); toast('Titik dihapus') }} onSaved={() => toast('Titik tersimpan otomatis')} />
+              onDelete={(id) => { del(id); toast('Titik dihapus') }} onSaved={() => toast('Titik tersimpan otomatis')} onPoints={ubahTitik} onCabangBaru={tandaiCabang} />
           </aside>
         )}
       </div>

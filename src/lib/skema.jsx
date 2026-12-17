@@ -1,4 +1,6 @@
 import { spans } from './rab'
+import { sisi, sisiMasuk } from './shared/topologi'
+import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik } from './ruas'
 import { isTajam } from '../store'
 import { keGambar, petaLatar } from './petaOffline'
 import { Sym, C_BARU, C_EKS, C_BONGKAR, colorOf, statusOf, equipSym, tiangSym, lineSymOf } from './symbols'
@@ -39,8 +41,8 @@ export const ringkasPasang = (p) => {
   const pts = p.points
   const pasang = [
     ...hitung(pts.filter((x) => (x.jenisTitik || 'Tiang') === 'Tiang').map((x) => [tiangCode(x).replace(/^1/, ''), 'Btg'])),
-    ...hitung(pts.map((x) => [x.kodeManual || x.kode, 'Unit'])),
-    ...hitung(pts.flatMap((x) => (x.konsBaru || []).map((k) => [k.kode, 'Unit']))),
+    // konstruksi utama + tambahan: kode yang sama digabung jadi satu baris
+    ...hitung([...pts.map((x) => [x.kodeManual || x.kode, 'Unit']), ...pts.flatMap((x) => (x.konsBaru || []).map((k) => [k.kode, 'Unit']))]),
   ]
   const ptsB = p.pointsBongkar || []
   const bongkar = [
@@ -166,23 +168,22 @@ export function buatSkema(p) {
   const segsDari = (A) => A.slice(1).map((q, i) => (q.awal ? null : [A[i], q])).filter(Boolean)
   const place = (c) => {
     let best = null
-    for (let i = 1; i < pts.length; i++) {
-      if (pts[i].awal) continue
-      const a = pts[i - 1], b = pts[i]
+    for (const { a, b, ai, bi } of sisi(pts)) {
       const den = (b.lng - a.lng) ** 2 + (b.lat - a.lat) ** 2 || 1
       const t = Math.max(0, Math.min(1, ((c.lng - a.lng) * (b.lng - a.lng) + (c.lat - a.lat) * (b.lat - a.lat)) / den))
       const d = Math.hypot(a.lng + t * (b.lng - a.lng) - c.lng, a.lat + t * (b.lat - a.lat) - c.lat)
-      if (!best || d < best.d) best = { d, i: i - 1, t }
+      if (!best || d < best.d) best = { d, ai, bi, t }
     }
     if (!best) return null
-    const A = P[best.i], B = P[best.i + 1]
+    const A = P[best.ai], B = P[best.bi]
     return { x: A.x + best.t * (B.x - A.x), y: A.y + best.t * (B.y - A.y), ang: (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI }
   }
   const arah = rapi // gambar lurus berarah: kotak menghindari gambar jalan dan simbol penyeberangan
   const jalan = arah ? segsDari(P).map(([a, b]) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1; let nx = dy / l, ny = -dx / l; if (ny > 0.01 || (Math.abs(ny) <= 0.01 && nx > 0)) { nx = -nx; ny = -ny } return [{ x: a.x + nx * 14, y: a.y + ny * 14 }, { x: b.x + nx * 14, y: b.y + ny * 14 }] }) : []
   const cross = arah ? (p.crossings || []).map((c) => { const q = place(c); return q ? { x: q.x, y: q.y, r: c.type === 'SUTT' ? 46 : 32 } : null }).filter(Boolean) : []
-  const box = letakKotak(P, boxH, { gap: po ? 8 : rapi ? 24 : 6, peta: !!po, jalan, cross, ...(ptsB.length ? { P: PB, segs: segsDari(PB) } : {}) })
-  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: po ? 8 : rapi ? 24 : 6, peta: !!po, jalan, cross, P, segs: segsDari(P), up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
+  const segsCabang = sisi(pts).filter((s) => !s.rantai).map((s) => [P[s.ai], P[s.bi]])
+  const box = letakKotak(P, boxH, { gap: po ? 8 : rapi ? 24 : 6, peta: !!po, jalan, cross, ...(ptsB.length ? { P: PB } : {}), segs: [...(ptsB.length ? segsDari(PB) : []), ...segsCabang] })
+  const boxB = ptsB.length ? letakKotak(PB, boxHB, { gap: po ? 8 : rapi ? 24 : 6, peta: !!po, jalan, cross, P, segs: [...segsDari(P), ...segsCabang], up: true, placed: box.map((b, i) => ({ x: b.x, y: b.y, w: BOX_W, h: boxH(i) })) }) : []
   const dekat = [
     ...pts.map((_, i) => (i > 0 && !pts[i].awal && Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y) < 46 ? pts[i].nomor || `T${i + 1}` : null)),
     ...ptsB.map((_, i) => (i > 0 && Math.hypot(PB[i].x - PB[i - 1].x, PB[i].y - PB[i - 1].y) < 46 ? ptsB[i].nomor || `B${i + 1}` : null)),
@@ -292,6 +293,7 @@ export function buatSkemaLurus(p, topAwal) {
 // Isi gambar (penyeberangan + jalur + titik). onDown: seret kotak (halaman Gambar); onSelect/selId: sinkron dengan peta.
 export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
   const { pts, P, box, boxH, sp, place, ptsB = [], PB = [], boxB = [], boxHB, spB = [], placeL, lurus, via = [], viaB = [] } = sk
+  const ruas = sisi(pts)
   const labelB = lurus || sk.jalan // label jalur ungu di sisi yang menjauhi jalur merah
   const adaB = ptsB.length > 0 && !lurus // bila ada jalur ungu, label penghantar merah dipindah ke bawah garis
   return (
@@ -323,11 +325,10 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                 )
               })}
 
-              {/* jalur: mengikuti posisi asli titik di peta */}
-              {pts.map((pt, i) => {
-                const next = pts[i + 1]
-                if (next && !next.awal) {
-                  const A = P[i], B = P[i + 1], vi = via[i], mx = vi ? vi[0].x + (vi[0].x > A.x ? -46 : 46) : (A.x + B.x) / 2, my = vi ? Math.min(B.y - 44, Math.max((A.y + B.y) / 2, A.y + 36 + boxH(i) + 30)) : (A.y + B.y) / 2
+              {/* jalur: mengikuti posisi asli titik di peta; termasuk semua cabang */}
+              {ruas.map((r) => {
+                  const { ai, bi } = r, pt = r.a, next = r.b
+                  const A = P[ai], B = P[bi], vi = r.rantai ? via[ai] : undefined, mx = vi ? vi[0].x + (vi[0].x > A.x ? -46 : 46) : (A.x + B.x) / 2, my = vi ? Math.min(B.y - 44, Math.max((A.y + B.y) / 2, A.y + 36 + boxH(ai) + 30)) : (A.y + B.y) / 2
                   const ang = (Math.atan2(B.y - A.y, B.x - A.x) * 180) / Math.PI, ra = vi ? 0 : readable(ang)
                   const len = Math.hypot(B.x - A.x, B.y - A.y)
                   let yT = 18, yD = 34, yS = 16
@@ -340,21 +341,38 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                   let anc = 'middle', mx2 = mx, my2 = my, ra2 = ra
                   if (sk.siku && Math.abs(B.x - A.x) < 1) { anc = 'start'; mx2 = A.x + 12; my2 = (A.y + B.y) / 2; ra2 = 0; yT = -2; yD = 16 } // segmen tegak: label di kanan garis (jalan di kiri)
                   const warn = isTajam(p, next) || isTajam(p, pt)
-                  const c = warn ? WARN : colorOf(next.kondisi), ls = lineSymOf(next.konduktor, p.jalur)
+                  const c = warn ? WARN : colorOf(next.kondisi), ls = garisJaringan(jaringanRuas(r, p.jalur))
+                  // jaringan tambahan (mis. JTR di bawah JTM): garis sejajar, di sisi bawah/kanan garis utama
+                  const tl = Math.hypot(B.x - A.x, B.y - A.y) || 1; let tx = -(B.y - A.y) / tl, ty = (B.x - A.x) / tl
+                  if (ty < -0.01 || (Math.abs(ty) <= 0.01 && tx < 0)) { tx = -tx; ty = -ty }
+                  const ekstra = vi ? [] : tambahanRuas(r, p.jalur).map(garisJaringan)
                   return (
-                    <g key={'s' + i} data-xl={`Jalur ${pt.nomor || `T${i + 1}`} - ${next.nomor || `T${i + 2}`}`}>
-                      <LineVia via={via[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
+                    <g key={'s' + ai + '-' + bi} data-xl={`Jalur ${pt.nomor || `T${ai + 1}`} - ${next.nomor || `T${bi + 1}`}`}>
+                      <LineVia via={vi} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c} strokeWidth={warn ? 4 : ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
+                      {ekstra.map((l, k) => {
+                        const o = 7 * (k + 1), x1 = A.x + tx * o, y1 = A.y + ty * o, x2 = B.x + tx * o, y2 = B.y + ty * o
+                        return (
+                          <g key={l}>
+                            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={l === 'jtr3' ? 3.4 : l === 'jtr1' ? 1.6 : 2} strokeDasharray={l === 'jtm1' ? '8 5' : ''} />
+                            {/jtr/.test(l) && [0.22, 0.3, 0.78].map((f) => { const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f; return <line key={f} x1={x - 3} y1={y + 4} x2={x + 3} y2={y - 4} stroke={c} strokeWidth="1.4" /> })}
+                          </g>
+                        )
+                      })}
                       <g transform={`translate(${mx2},${my2}) rotate(${ra2})`}>
                         {(ls === 'jtr1' || ls === 'jtr3') && len > 60 && [-14, 0, 14].map((o) => <line key={o} x1={o - 3} y1={5} x2={o + 3} y2={-5} stroke={c} strokeWidth="1.5" />)}
-                        {len > 48 && <><text x="0" y={yT} textAnchor={anc} fontSize="12" fill={c}>{shortKond(next.konduktor)}</text>
-                        <text x="0" y={yD} textAnchor={anc} fontSize="13" fill={c}>{sp[i]} m</text></>}
-                        {len <= 48 && <text x="0" y={yS} textAnchor="middle" fontSize="11" fill={c}>{sp[i]} m</text>}
+                        {len > 48 && <><text x="0" y={yT} textAnchor={anc} fontSize="12" fill={c}>{shortKond(r.konduktor)}</text>
+                        <text x="0" y={yD} textAnchor={anc} fontSize="13" fill={c}>{r.panjang} m</text></>}
+                        {len <= 48 && <text x="0" y={yS} textAnchor="middle" fontSize="11" fill={c}>{r.panjang} m</text>}
                       </g>
                     </g>
                   )
-                }
-                // ujung jalur: panah searah segmen terakhir
-                const prev = (!pt.awal && P[i - 1]) || { x: P[i].x - 1, y: P[i].y }
+              })}
+              {/* ujung jalur: panah searah ruas terakhir */}
+              {pts.map((pt, i) => {
+                if (ruas.some((r) => r.ai === i)) return null
+                const masuk = ruas.filter((r) => r.bi === i)
+                if (masuk.length > 1) return null
+                const prev = masuk.length ? P[masuk[0].ai] : { x: P[i].x - 1, y: P[i].y }
                 const ang = (Math.atan2(P[i].y - prev.y, P[i].x - prev.x) * 180) / Math.PI
                 return <polygon key={'a' + i} points="14,-5 34,0 14,5" fill={colorOf(pt.kondisi)} transform={`translate(${P[i].x},${P[i].y}) rotate(${ang})`} />
               })}
@@ -371,6 +389,7 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                     <Sym t={tiangSym(pt)} s={st} x={x} y={y} k={1.1} n={`Simbol tiang ${pt.nomor || `T${i + 1}`}`} />
                     {onSelect && <circle cx={x} cy={y} r="22" fill="transparent" style={{ cursor: 'pointer' }} onClick={() => onSelect(pt.id)} />}
                     {eq && <Sym t={eq} s={st} x={ex} y={ey} k={1.05} n={`Simbol peralatan ${pt.nomor || `T${i + 1}`}`} />}
+                    {simbolTitik(pt, ruas, p.jalur).map((l, k) => <Sym key={l} t={l} s="baru" x={x - box[i].u.x * ((eq ? 46 : 22) + k * 11)} y={y - box[i].u.y * ((eq ? 46 : 22) + k * 11)} k={0.8} n={`Simbol jaringan tambahan ${pt.nomor || `T${i + 1}`}`} />)}
                     <g data-xl={`Keterangan ${pt.nomor || `T${i + 1}`}`} transform={`translate(${bx},${by})`} className={onDown ? 'drag' : ''} onPointerDown={onDown ? (e) => onDown(e, pt.id) : undefined} onClick={onSelect ? () => onSelect(pt.id) : undefined} style={onSelect ? { cursor: 'pointer' } : undefined}>
                       <rect width={BOX_W} height={bh} fill="#fff" stroke={c} strokeWidth="1.2" />
                       <text x={BOX_W / 2} y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fill={c}>{pt.nomor || `T${i + 1}`}</text>
@@ -396,8 +415,8 @@ export function SkemaIsi({ p, sk, onDown, onSelect, selId }) {
                             ? <path d={'M' + sk.runsB[i].map((q) => `${q.x} ${q.y}`).join(' L')} fill="none" stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />
                             : <LineVia via={viaB[i]} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={C_BONGKAR} strokeWidth={ls === 'jtr3' ? 3.4 : ls === 'jtr1' ? 1.8 : 2.4} strokeDasharray={ls === 'jtm1' ? '8 5' : ''} />}
                           <g transform={`translate(${sk.labB?.[i] ? (sk.labB[i].vert ? sk.labB[i].x + 12 : sk.labB[i].x) : mx},${sk.labB?.[i] ? sk.labB[i].y : my}) rotate(${sk.labB?.[i] ? 0 : ra})`}>
-                            {(len > 70 || sk.labB?.[i]) && <><text x="0" y={labelB ? 18 : -30} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="12" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="13" fill={C_BONGKAR}>{spB[i]} m</text></>}
-                            {len <= 70 && !sk.labB?.[i] && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="11" fill={C_BONGKAR}>{spB[i]} m</text>}
+                            {(len > 70 || sk.labB?.[i]) && <><text x="0" y={labelB ? 18 : -30} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="12" fill={C_BONGKAR}>{shortKond(next.konduktor)}</text><text x="0" y={labelB ? 34 : -14} textAnchor={sk.labB?.[i]?.vert ? 'start' : 'middle'} fontSize="13" fill={C_BONGKAR}>{next.panjang || spB[i]} m</text></>}
+                            {len <= 70 && !sk.labB?.[i] && <text x="0" y={labelB ? 18 : -10} textAnchor="middle" fontSize="11" fill={C_BONGKAR}>{next.panjang || spB[i]} m</text>}
                           </g>
                         </g>
                       )

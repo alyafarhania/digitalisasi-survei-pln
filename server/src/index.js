@@ -9,6 +9,7 @@ import { pool, q } from './db.js'
 import { migrate } from './migrate.js'
 import { docFromRows, extraOf, titikRow } from './mapper.js'
 import { hitungRab, spans } from '../../shared/rab.js'
+import { salinTitik } from '../../shared/topologi.js'
 
 const app = express()
 const server = http.createServer(app)
@@ -130,7 +131,7 @@ app.post('/api/proyek/:kode/salin', wrap(async (req, res) => {
   const kode = newKode(), id = crypto.randomUUID(), c = await pool.connect()
   try {
     await c.query('BEGIN')
-    await saveDoc(c, id, kode, { ...d, nama: d.nama + ' (salinan)', nomor: (d.nomor || '') + '-SALIN', status: 'Draft', points: d.points.map((t) => ({ ...t, id: crypto.randomUUID() })) }, true)
+    await saveDoc(c, id, kode, { ...d, nama: d.nama + ' (salinan)', nomor: (d.nomor || '') + '-SALIN', status: 'Draft', points: salinTitik(d.points, () => crypto.randomUUID()) }, true)
     await c.query('COMMIT')
   } catch (e) { await c.query('ROLLBACK'); throw e } finally { c.release() }
   res.json(await loadDoc(kode))

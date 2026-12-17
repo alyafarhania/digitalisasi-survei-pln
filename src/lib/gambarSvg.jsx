@@ -1,5 +1,6 @@
 import { LEGEND, Sym, C_BARU, C_EKS, C_BONGKAR } from './symbols'
 import { dashJaringan } from './jaringan'
+import { sisi } from './shared/topologi'
 import { RIGHT, PW, TABEL_BARIS, RH, BOX_W, buatSkema, SkemaIsi, ringkasPasang } from './skema'
 
 export const W = RIGHT + PW, VW = RIGHT - 10
@@ -84,7 +85,7 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
               {fotos && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">FOTO LOKASI</text>}
               {!fotos && first && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
-              {!fotos && (sk.jalan || sk.lurus) && sk.P.length > 1 && jalanPoly(sk.P, sk.lurus ? sk.pts.map((q, i) => ({ awal: !!q.awal || (i > 0 && !!sk.via?.[i - 1]) })) : sk.pts).map((pts, i) => (
+              {!fotos && (sk.jalan || sk.lurus) && sk.P.length > 1 && [...jalanPoly(sk.P, sk.lurus ? sk.pts.map((q, i) => ({ awal: !!q.awal || (i > 0 && !!sk.via?.[i - 1]) })) : sk.pts), ...sisi(sk.pts).filter((s) => !s.rantai).flatMap((s) => jalanPoly([sk.P[s.ai], sk.P[s.bi]], [{}, {}]))].map((pts, i) => (
                 // jalan di sisi atas/kiri jalur (tiang di tepi depan jalan), ujung rata (persegi panjang), abu agak tua
                 <polygon key={i} data-xl="Jalan (latar)" points={pts.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} fill="#A6A6A6" stroke="none" />
               ))}

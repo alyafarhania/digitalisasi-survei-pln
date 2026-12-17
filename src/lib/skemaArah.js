@@ -1,4 +1,5 @@
 import { petaLatar } from './petaOffline'
+import { bercabang } from './shared/topologi'
 import { buatSkema, buatSkemaLurus, buatSkemaSiku, LU } from './skema'
 
 // Tata letak "lurus berarah": jalur digambar tanpa peta, setiap segmen diluruskan ke arah mata angin terdekat
@@ -48,14 +49,20 @@ export function luruskanRantai(ref) {
   return { S: S.map((m) => kePeta(m, o)), petakan: (q) => kePeta(petakan(q), o) }
 }
 
-export function skemaArah(p) {
-  const pts = p.points, ptsB = p.pointsBongkar || []
-  const ref = pts.length >= 2 ? pts : ptsB.length >= 2 ? ptsB : null
+// skala px per meter: ruas terpendek diusahakan cukup panjang agar kotak atribut muat
+function skalaRingkas(pts) {
   // skala px per meter: segmen terpendek diusahakan >= ±120 px agar kotak atribut muat tepat di bawah tiap titik (jalur pendek tidak jadi kecil),
   // tetapi dibatasi 2.5..8 px/m agar jalur panjang tetap ringkas dan tidak diregangkan; layoutJalur tetap membatasi sesuai lebar kanvas
   let minSeg = Infinity
   for (let i = 1; i < pts.length; i++) if (!pts[i].awal) { const d = Math.hypot((pts[i].lng - pts[i - 1].lng) * 111320 * Math.cos((pts[i].lat * Math.PI) / 180), (pts[i].lat - pts[i - 1].lat) * 110574); if (d > 1) minSeg = Math.min(minSeg, d) }
   const sc = Math.max(2, Math.min(6, Number.isFinite(minSeg) ? 90 / minSeg : 2))
+  return sc
+}
+
+export function skemaArah(p) {
+  const pts = p.points, ptsB = p.pointsBongkar || []
+  const ref = pts.length >= 2 ? pts : ptsB.length >= 2 ? ptsB : null
+  const sc = skalaRingkas(pts)
   let pp = { ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: sc }
   let cross = p.crossings || []
   if (ref) {
@@ -74,6 +81,8 @@ export function skemaArah(p) {
 // sejajar di bawah titik, tulisan jenis penghantar di atas garis dan jarak di bawah). Jalur merah terpisah (awal) memakai tata letak berarah.
 export function pilihSkema(p) {
   if (petaLatar(p)) return buatSkema(p) // ada peta latar (unggahan atau otomatis dari peta online): titik di posisi sebenarnya di atas peta
+  // jalur bercabang: titik di posisi relatif sebenarnya supaya semua percabangan terbaca seperti di peta
+  if (bercabang(p.points)) return { ...buatSkema({ ...p, petaOffline: undefined, petaOtomatis: undefined, maxSc: skalaRingkas(p.points) }), jalan: true }
   if (p.points.some((q) => q.awal)) return skemaArah(p)
   const pp = { ...p, petaOffline: undefined, petaOtomatis: undefined }
   const siku = buatSkemaSiku(pp)

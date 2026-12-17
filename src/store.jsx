@@ -3,6 +3,8 @@ import { createRealtime } from './lib/realtime'
 import { api } from './lib/api'
 import { deflection } from './lib/geo'
 import { pickKode } from './lib/konstruksi'
+import { sisi, sisiMasuk, salinTitik } from './lib/shared/topologi'
+import { grupTitik } from './lib/ruas'
 import { samakanTiang, namaUlp } from './lib/jaringan'
 import { isTajamPoint } from './lib/tajam'
 import { demoProject } from './lib/seed'
@@ -33,9 +35,15 @@ function load() {
 // Hitung ulang sudut & kode otomatis. Kode yang diubah manual (kodeManual) tidak ditimpa.
 export function recompute(awal) {
   const project = samakanTiang(awal) // jenis tiang selalu mengikuti konstruksi di Data Pelanggan
+  const ruas = sisi(project.points)
   const pts = project.points.map((p, i, a) => {
-    const sudut = deflection(p.awal ? undefined : a[i - 1], p, a[i + 1]?.awal ? undefined : a[i + 1]) // jalur merah baru (awal) tidak tersambung ke titik sebelumnya
-    return { ...p, sudut, kode: pickKode(sudut, project.jalur) }
+    // tetangga untuk sudut: jalur utama dulu; di awal/ujung jalur dipakai sambungan cabang
+    const sebelum = p.awal ? ruas.find((x) => !x.rantai && x.b.id === p.id)?.a : a[i - 1]
+    const sesudah = a[i + 1] && !a[i + 1].awal ? a[i + 1] : ruas.find((x) => !x.rantai && x.a.id === p.id)?.b
+    const sudut = deflection(sebelum, p, sesudah)
+    const grup = grupTitik(p, sisiMasuk(ruas, p.id), project.jalur)
+    const { grup: _lama, ...n } = p
+    return { ...n, sudut, kode: pickKode(sudut, grup), ...(grup !== project.jalur ? { grup } : {}) }
   })
   // jalur pembongkaran (ungu): rantai titik sendiri, hanya sudutnya yang dihitung (tidak ada konstruksi baru otomatis)
   if (!project.pointsBongkar) return { ...project, points: pts }
@@ -174,7 +182,7 @@ export function Provider({ children }) {
       if (src.version && navigator.onLine && !src.dirty) { try { const d = await api.post(`/api/proyek/${src.kode}/salin`, { by, at: now }); await openRemote(d.kode); return } catch { /* turun ke salin lokal */ } }
       const nid = crypto.randomUUID()
       const c = { ...JSON.parse(JSON.stringify(src)), id: nid, kode: randKode(), version: 0, dirty: true, localAt: Date.now(), nomor: (src.nomor || '') + '-SALIN', status: 'Draft', nama: src.nama + ' (salinan)',
-        points: src.points.map((p) => ({ ...p, id: crypto.randomUUID() })), pointsBongkar: (src.pointsBongkar || []).map((p) => ({ ...p, id: crypto.randomUUID() })), foto: [], guide: {}, createdBy: by, createdAt: now, lastEditedBy: by, lastEditedAt: now, finalizedBy: undefined, finalizedAt: undefined, audit: jejak }
+        points: salinTitik(src.points, () => crypto.randomUUID()), pointsBongkar: (src.pointsBongkar || []).map((p) => ({ ...p, id: crypto.randomUUID() })), foto: [], guide: {}, createdBy: by, createdAt: now, lastEditedBy: by, lastEditedAt: now, finalizedBy: undefined, finalizedAt: undefined, audit: jejak }
       setState((s) => ({ ...s, activeId: nid, projects: [c, ...s.projects] })); schedule(nid)
     },
     remove: async (id) => {

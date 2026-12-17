@@ -5,6 +5,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Icon } from './ui'
 import { isTajam } from '../store'
+import { sisi } from '../lib/shared/topologi'
+import { garisJaringan, jaringanRuas, tambahanRuas, simbolTitik } from '../lib/ruas'
 import { Sym, colorOf, symOfPoint, statusOf, lineSymOf, C_BONGKAR } from '../lib/symbols'
 import { getTile, LAYERS, MAX_ZOOM, getLayerPref, setLayerPref } from '../lib/offlineTiles'
 
@@ -67,14 +69,16 @@ const pinIcon = (nama) => L.divIcon({
   iconSize: [32, 42], iconAnchor: [16, 42],
 })
 
-const poleIcon = (p, sel, s = 1) => {
+const poleIcon = (p, sel, s = 1, jaringan = []) => {
   const c = colorOf(p.kondisi), size = Math.max(8, Math.round(22 * s)), n = (p.konsBaru || []).length
   const sd = Math.round(p.sudut || 0), tampilSudut = sd >= 1 && s >= 0.7
   const svg = renderToStaticMarkup(<svg width={size} height={size} viewBox="-17 -17 34 34"><Sym t={symOfPoint(p)} s={statusOf(p.kondisi)} k={1.25} /></svg>)
   const label = s >= 0.45 && p.nomor
     ? `<span style="background:${c};font-size:${(9 * s).toFixed(1)}px;padding:${(0.5 * s).toFixed(1)}px ${(4 * s).toFixed(1)}px;top:${Math.round(-11 * s)}px;border-radius:${Math.round(4 * s)}px">${esc(p.nomor)}${tampilSudut ? ` · ${sd}°` : ''}</span>` : ''
   const badge = n && s >= 0.6 ? `<i class="pole-kb" style="font-size:${(8 * s).toFixed(1)}px;min-width:${Math.round(12 * s)}px;height:${Math.round(12 * s)}px;right:-5px;top:-5px">+${n}</i>` : ''
-  return L.divIcon({ className: 'pole-wrap', html: `<div class="pole ${sel ? 'sel' : ''}" style="width:${size}px;height:${size}px">${svg}${label}${badge}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
+  // simbol jaringan tambahan yang belum tampak sebagai garis (mis. JTR 1 Fasa di satu tiang)
+  const net = jaringan.length && s >= 0.45 ? `<em class="pole-net">${jaringan.map((l) => renderToStaticMarkup(<svg width={Math.round(30 * s)} height={Math.round(11 * s)} viewBox="-27 -10 54 20"><Sym t={l} s="baru" /></svg>)).join('')}</em>` : ''
+  return L.divIcon({ className: 'pole-wrap', html: `<div class="pole ${sel ? 'sel' : ''}" style="width:${size}px;height:${size}px">${svg}${label}${badge}${net}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
 }
 const crossIcon = (type, s = 1) => {
   const size = Math.max(8, Math.round(18 * s))
@@ -143,6 +147,22 @@ export default function MapView({ project, selected, onSelect, mode, running, on
   const center = first ? [first.lat, first.lng] : [-7.7059, 110.6016]
   const dLat = geserBongkarLat(zoom, first ? first.lat : -7.7)
   const gb = (q) => [q.lat + dLat, q.lng]
+  const ruas = sisi(pts)
+  // geser garis sejajar sejauh px piksel layar, tegak lurus ruas
+  const sejajar = (a, b, px) => {
+    const k = Math.cos((a.lat * Math.PI) / 180), dx = (b.lng - a.lng) * k, dy = b.lat - a.lat, l = Math.hypot(dx, dy) || 1
+    let nx = dy / l, ny = -dx / l; if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny }
+    const m = (px * 156543.03392 * k) / 2 ** zoom, dLt = (ny * m) / 110574, dLg = (nx * m) / (111320 * k)
+    return [[a.lat + dLt, a.lng + dLg], [b.lat + dLt, b.lng + dLg]]
+  }
+  // garis menurut legenda: 1 Fasa JTM putus-putus; JTR tipis/tebal bergaris silang
+  const garis = (key, pos, l, c, w) => {
+    const jtr = l.startsWith('jtr')
+    return [
+      <Polyline key={key} positions={pos} pathOptions={{ color: c, weight: Math.max(1.5, (jtr ? (l === 'jtr1' ? 2.5 : w + 1.5) : w) * s), dashArray: l === 'jtm1' ? '10 6' : undefined }} />,
+      ...(jtr ? [<Polyline key={key + 't'} positions={pos} interactive={false} pathOptions={{ color: c, weight: Math.max(5, 11 * s), dashArray: '2 16', lineCap: 'butt' }} />] : []),
+    ]
+  }
   // saat menambah titik, marker jalur lain tidak menangkap ketukan supaya titik baru bisa diletakkan tepat di atasnya
   const bisaKlik = (j) => jalur === j || !(running && mode === 'titik')
   const onMap = (ll) => {
@@ -169,18 +189,17 @@ export default function MapView({ project, selected, onSelect, mode, running, on
       <Fly target={fly} />
       <Zoom />
       {areaCircle && <Circle center={[areaCircle.lat, areaCircle.lng]} radius={areaCircle.r} pathOptions={{ color: '#0B6AA6', weight: 1.5, dashArray: '6 6', fillOpacity: 0.05 }} />}
-      {pts.slice(1).map((p, i) => {
-        if (p.awal) return null // awal jalur merah baru: tidak tersambung ke titik sebelumnya
-        const warn = isTajam(project, p) || isTajam(project, pts[i])
-        const c = colorOf(p.kondisi)
-        return (
-          <Polyline key={'l' + p.id} positions={[[pts[i].lat, pts[i].lng], [p.lat, p.lng]]}
-            pathOptions={{ color: warn ? WARN : c, weight: Math.max(1.5, (warn ? 6 : 4) * s), dashArray: lineSymOf(p.konduktor, project.jalur) === 'jtm1' ? '10 6' : undefined }} />
-        )
+      {ruas.map((r) => {
+        const warn = isTajam(project, r.b) || isTajam(project, r.a)
+        const c = warn ? WARN : colorOf(r.b.kondisi), pos = [[r.a.lat, r.a.lng], [r.b.lat, r.b.lng]], key = 'l' + r.a.id + r.b.id
+        return [
+          ...garis(key, pos, garisJaringan(jaringanRuas(r, project.jalur)), c, warn ? 6 : 4),
+          ...tambahanRuas(r, project.jalur).flatMap((j, k) => garis(key + j, sejajar(r.a, r.b, 7 * (k + 1) * Math.max(0.6, s)), garisJaringan(j), c, 3)),
+        ]
       })}
       {ptsB.slice(1).map((p, i) => <Polyline key={'bl' + p.id} positions={[gb(ptsB[i]), gb(p)]} pathOptions={{ color: C_BONGKAR, weight: Math.max(1.5, 4 * s), dashArray: lineSymOf(p.konduktor, project.jalur) === 'jtm1' ? '10 6' : undefined }} interactive={false} />)}
       {pts.map((p) => (
-        <Marker key={p.id} position={[p.lat, p.lng]} icon={poleIcon(p, selected === p.id, s)} draggable={!!onMove} interactive={bisaKlik('baru')}
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={poleIcon(p, selected === p.id, s, simbolTitik(p, ruas, project.jalur))} draggable={!!onMove} interactive={bisaKlik('baru')}
           eventHandlers={{ click: (e) => { e.originalEvent?.stopPropagation?.(); mode === 'hapus' && running ? onDelete(p.id) : onSelect(p.id) }, dragend: (e) => onMove && onMove(p.id, e.target.getLatLng()) }} />
       ))}
       {ptsB.map((p) => (

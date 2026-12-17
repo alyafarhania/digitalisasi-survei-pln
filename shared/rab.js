@@ -1,4 +1,5 @@
 import { dist } from './geo.js'
+import { sisi } from './topologi.js'
 
 const isMDU = (g) => g === 'MDU' || g === 'MDU-KD'
 export const kolomOf = (g) => (isMDU(g) ? 'mdu' : g === 'JASA' ? 'jasa' : 'hardware')
@@ -30,7 +31,7 @@ export function hitungRab(project, ctx) {
   const kCount = new Map()
   const tambah = (grup, kode) => { if (!kode) return; const key = grup + '|' + kode, e = kCount.get(key) || { grup, kode, n: 0 }; e.n++; kCount.set(key, e) }
   points.forEach((p) => {
-    tambah(jalur, p.kodeManual || p.kode)
+    tambah(p.grup || jalur, p.kodeManual || p.kode) // p.grup: kelompok bila jenis jaringan titik berbeda dari Data Pelanggan
     ;(p.konsBaru || []).forEach((x) => tambah(x.grup || jalur, x.kode))
   })
   const B = []
@@ -44,8 +45,12 @@ export function hitungRab(project, ctx) {
   })
   rows.push({ kelompok: 'B', judul: 'PEKERJAAN PEMASANGAN KONSTRUKSI', items: B })
 
-  const sp = spans(points), total = sp.reduce((a, b) => a + b, 0), kond = {}
-  points.forEach((p, i) => { if (p.konduktor) kond[p.konduktor] = (kond[p.konduktor] || 0) + (Number(p.panjang) || (i > 0 ? sp[i - 1] : 0)) })
+  // panjang per ruas (jalur utama + cabang); panjang yang diedit manual dipakai menggantikan jarak otomatis
+  const ruas = sisi(points), total = ruas.reduce((a, r) => a + r.panjang, 0), kond = {}
+  const catat = (nama, m) => { if (nama) kond[nama] = (kond[nama] || 0) + m }
+  const punyaMasuk = new Set(ruas.map((r) => r.bi))
+  points.forEach((p, i) => catat(p.konduktor, punyaMasuk.has(i) ? 0 : Number(p.panjang) || 0))
+  ruas.forEach((r) => catat(r.konduktor, r.panjang))
   if (!Object.keys(kond).length && total && points.length > 1) kond['AAAC 70 mm²'] = total
   rows.push({ kelompok: 'C', judul: 'PEKERJAAN PENARIKAN PENGHANTAR', items: Object.entries(kond).map(([nama, vol]) => {
     const m = ctx.konduktor[nama] || { sat: 'm' }, price = pick(m, nama)
