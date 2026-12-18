@@ -1,36 +1,34 @@
-import { useEffect, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useApp, isTajam } from '../store'
 import { Icon } from '../components/ui'
 import Empty from './Empty'
 import { dashJaringan } from '../lib/jaringan'
 import { Sym, LEGEND, C_BARU, C_BONGKAR } from '../lib/symbols'
 import { JALUR_LEGEND } from '../lib/gambarSvg'
-import { RIGHT, TABEL_BARIS, buatSkema, ringkasPasang } from '../lib/skema'
-import { pilihSkema } from '../lib/skemaArah'
+import { RIGHT, TABEL_BARIS, ringkasPasang } from '../lib/skema'
 import { GambarSvg } from '../lib/gambarSvg'
-import { gambarPng } from '../lib/gambarPng'
+import { buatLembar } from '../lib/lembar'
+import { useLatarLembar } from '../lib/petaLembar'
+import { gambarPngSemua, cetakGambar } from '../lib/gambarPng'
 import { exportExcel } from '../lib/exportExcel'
-import { petaLatar, useGambarPeta } from '../lib/petaOffline'
-import { pastikanPetaOtomatis, rencanaPeta } from '../lib/petaOtomatis'
 
-// F4 + F5 — gambar skematik mengikuti sheet GAMBAR di Excel (merah = baru, ungu tua = eksisting)
+// F4 + F5 — gambar skematik mengikuti sheet GAMBAR di Excel (merah = baru, ungu tua = eksisting).
+// Posisi titik mengikuti tagging di peta; bila tidak muat satu lembar, dibagi otomatis menjadi lembar (A), (B), (C)… dengan skala yang sama.
 function Inner({ go }) {
   const { active: p, update, markGuide } = useApp()
   const pts = p.points
-  const sk = pilihSkema(p), { url: bgUrl } = useGambarPeta(petaLatar(p)) // latar: peta offline unggahan atau peta otomatis dari peta online
-  // tanpa peta offline unggahan: latar dibuat otomatis dari peta online (tampilan Peta, bukan satelit) sesuai sebaran titik
-  const sigPeta = p.petaOffline?.aktif ? 'offline' : rencanaPeta(p)?.sig || '-'
-  useEffect(() => {
-    let hidup = true
-    pastikanPetaOtomatis(p).then(({ project, berubah }) => { if (hidup && berubah) update(p.id, (x) => ({ ...x, petaOtomatis: project.petaOtomatis })) }).catch(() => {})
-    return () => { hidup = false }
-  }, [p.id, sigPeta]) // eslint-disable-line react-hooks/exhaustive-deps
-  const VW = RIGHT - 10, dekat = sk.dekat
+  const hasil = useMemo(() => buatLembar(p), [p]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { lembar: daftar, H } = hasil, jumlah = daftar.length
+  const [pilih, setPilih] = useState(0), [sibuk, setSibuk] = useState('')
+  const indeks = Math.min(pilih, jumlah - 1), L = daftar[indeks]
+  const latar = useLatarLembar(p, daftar) // peta: unggahan (offline) atau dirakit dari peta online, satu gambar per lembar
+  const href = latar[indeks]
+  const peta = href ? { href, x: L.area.x0, y: L.area.y0, w: L.area.x1 - L.area.x0, h: L.area.y1 - L.area.y0 } : null
   const svgRef = useRef(null), drag = useRef(null)
 
   const onDown = (e, id) => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    const sc = svgRef.current.getBoundingClientRect().width / VW
+    const sc = svgRef.current.getScreenCTM()?.a || 1
     const cur = p.labelPos[id] || { dx: 0, dy: 0 }
     drag.current = { id, sc, sx: e.clientX, sy: e.clientY, dx: cur.dx, dy: cur.dy }
   }
@@ -42,26 +40,37 @@ function Inner({ go }) {
   const setMeta = (k) => (e) => update(p.id, (x) => ({ ...x, meta: { ...x.meta, [k]: e.target.value } }))
 
   const { pasang, bongkar } = ringkasPasang(p)
-  const unduhPng = async () => {
-    const a = document.createElement('a'); a.download = `Gambar_${p.nomor}.png`; a.href = await gambarPng(p); a.click(); markGuide(p.id, 'gambar:png')
-  }
+  const kerja = (nama, fn) => async () => { setSibuk(nama); try { await fn() } catch { window.alert('Gagal membuat ' + nama + '. Coba lagi.') } finally { setSibuk('') } }
+  const unduhPng = kerja('PNG', async () => {
+    const png = await gambarPngSemua(p)
+    for (const [i, u] of png.entries()) { const a = document.createElement('a'); a.download = `Gambar_${p.nomor}${png.length > 1 ? '_' + daftar[i].id : ''}.png`; a.href = u; a.click(); if (i < png.length - 1) await new Promise((r) => setTimeout(r, 250)) }
+    markGuide(p.id, 'gambar:png')
+  })
+  const cetak = kerja('cetak', () => cetakGambar(p))
+  const tajam = pts.filter((x) => isTajam(p, x))
   return (
     <>
       <div className="pg-h">
         <h1>Gambar Skematik</h1>
         <div className="actions">
           <button className="btn ghost" onClick={() => update(p.id, (x) => ({ ...x, labelPos: {} }))}>Atur ulang otomatis</button>
-          <button className="btn ghost" onClick={unduhPng}><Icon n="download" size={16} /> Unduh PNG</button>
-          <button className="btn ghost" onClick={async () => { try { await exportExcel(p, { rab: false }) } catch { /* gagal: abaikan */ } }} title="Gambar sebagai bentuk Excel yang bisa diedit (garis, titik, simbol, teks, legenda)"><Icon n="download" size={16} /> Unduh Excel</button>
+          <button className="btn ghost" onClick={cetak} disabled={!!sibuk || (pts.length < 2 && !(p.pointsBongkar || []).length)} title="Cetak semua lembar (A4 landscape, satu lembar per halaman)"><Icon n="download" size={16} /> Cetak</button>
+          <button className="btn ghost" onClick={unduhPng} disabled={!!sibuk} title={jumlah > 1 ? 'Satu file PNG per lembar' : undefined}><Icon n="download" size={16} /> Unduh PNG</button>
+          <button className="btn ghost" disabled={!!sibuk} onClick={async () => { try { await exportExcel(p, { rab: false }) } catch { /* gagal: abaikan */ } }} title="Gambar sebagai bentuk Excel yang bisa diedit (garis, titik, simbol, teks, legenda)"><Icon n="download" size={16} /> Unduh Excel</button>
         </div>
       </div>
-      {pts.some((x) => isTajam(p, x)) && <div className="warn"><Icon n="x" size={16} /><span>Ada belokan terlalu tajam, sudut dalam &lt; 90° ({pts.filter((x) => isTajam(p, x)).map((x) => x.nomor).join(', ')}). Garis jalur diberi warna oranye; periksa kode konstruksi atau posisi titik.</span></div>}
-      {dekat.length > 0 && <div className="warn"><Icon n="x" size={16} /><span>Titik {dekat.join(', ')} sangat berdekatan dengan titik sebelumnya di gambar. Kotak keterangannya bisa digeser manual.</span></div>}
+      {tajam.length > 0 && <div className="warn"><Icon n="x" size={16} /><span>Ada belokan terlalu tajam, sudut dalam &lt; 90° ({tajam.map((x) => x.nomor).join(', ')}). Garis jalur diberi warna oranye; periksa kode konstruksi atau posisi titik.</span></div>}
+      {jumlah > 1 && (
+        <div className="gtabs" role="tablist" aria-label="Lembar gambar">
+          <span className="gtabs-i">Gambar dibagi {jumlah} lembar (skala sama). Penanda kuning = sambungan ke lembar lain.</span>
+          {daftar.map((l, i) => <button key={l.id} role="tab" aria-selected={i === indeks} className={i === indeks ? 'on' : ''} onClick={() => setPilih(i)}>({l.id})</button>)}
+        </div>
+      )}
       <div className="gsheet2">
         <div className="gdraw">
           {Math.max(pts.length, (p.pointsBongkar || []).length) < 2 && <p className="empty" style={{ padding: 12 }}>Tandai minimal 2 titik di halaman Peta &amp; Tagging untuk membuat gambar.</p>}
-          <div className="scroll-x">
-            <GambarSvg p={p} sk={sk} svgRef={svgRef} onDown={onDown} onMove={onMove} onUp={onUp} bgUrl={bgUrl} />
+          <div className="gsvg" style={{ aspectRatio: `${RIGHT} / ${H}`, '--gh': `${RIGHT / H}` }}>
+            <GambarSvg p={p} svgRef={svgRef} onDown={onDown} onMove={onMove} onUp={onUp} lembar={{ L, ikhtisar: hasil.ikhtisar, jumlah, indeks, H, peta }} />
           </div>
         </div>
         <aside className="gpanel">

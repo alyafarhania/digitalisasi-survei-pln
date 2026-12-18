@@ -1,34 +1,60 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { GambarSvg, W } from './gambarSvg'
-import { buatSkema, buatSkemaLurus } from './skema'
-import { pilihSkema } from './skemaArah'
-import { petaLatar, petaDataUrl } from './petaOffline'
-import { pastikanPetaOtomatis } from './petaOtomatis'
+import { buatSkemaLurus } from './skema'
+import { buatLembar } from './lembar'
+import { petaLembar, blobKeDataUrl } from './petaLembar'
 import { fotoGet } from './fotoStore'
 import { MOCK } from './api'
 
 const keData = async (u) => { const r = await fetch(u); const b = await r.blob(); return new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b) }) }
 
-// Markup SVG lembar penuh dengan logo, kompas, dan peta offline (latar) sebagai data URL — siap dijadikan PNG atau bentuk Excel.
-// opsi.lurus = tata letak rapi (jalur lurus, tanpa peta/garis penghubung) — dipakai export Excel
-export async function svgUntukFile(p0, opsi = {}) {
-  // latar: peta offline unggahan, atau peta otomatis dari peta online (jalan) sesuai sebaran titik; tanpa keduanya gambar jalan lurus berarah
-  const { project: p } = opsi.lurus ? { project: p0 } : await pastikanPetaOtomatis(p0)
-  const sk = opsi.lurus ? buatSkemaLurus(p) : pilihSkema(p), po = opsi.lurus ? null : petaLatar(p), bgUrl = po ? await petaDataUrl(po) : null
-  let s = renderToStaticMarkup(createElement(GambarSvg, { p, sk, untukFile: true, bgUrl }))
-  for (const u of ['/logo-pln.png', '/kompas.jpg']) s = s.split(u).join(await keData(u))
-  return { markup: s, sk }
+const isiAset = async (s) => { for (const u of ['/logo-pln.png', '/kompas.jpg']) s = s.split(u).join(await keData(u)); return s }
+
+// Semua lembar gambar skematik (A, B, C…) sebagai markup SVG lembar penuh (area gambar + panel keterangan) dengan peta latar,
+// logo, dan kompas tertanam sebagai data URL — peta online maupun offline ikut tercetak/terekspor. Tinggi semua lembar sama.
+export async function lembarUntukFile(p) {
+  const hasil = buatLembar(p), jumlah = hasil.lembar.length, markups = []
+  for (const [indeks, L] of hasil.lembar.entries()) {
+    const h = await petaLembar(p, L.jendela).catch(() => null), href = h ? await blobKeDataUrl(h.blob) : null
+    const peta = href ? { href, x: L.area.x0, y: L.area.y0, w: L.area.x1 - L.area.x0, h: L.area.y1 - L.area.y0 } : null
+    markups.push(await isiAset(renderToStaticMarkup(createElement(GambarSvg, { p, untukFile: true, lembar: { L, ikhtisar: hasil.ikhtisar, jumlah, indeks, H: hasil.H, peta } }))))
+  }
+  return { markups, H: hasil.H, jumlah }
 }
 
-// Gambar skematik (lembar penuh) sebagai PNG data-URL. Dibuat dari data project, jadi tidak perlu halaman Gambar sedang dibuka.
-export async function gambarPng(p, skala = 2) {
-  const { markup: s, sk } = await svgUntukFile(p)
-  const img = new Image()
-  await new Promise((ok, gagal) => { img.onload = ok; img.onerror = () => gagal(new Error('Gagal membuat gambar')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) })
-  const c = document.createElement('canvas'); c.width = W * skala; c.height = sk.H * skala
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height)
-  return c.toDataURL('image/png')
+// Markup SVG gambar untuk file. Bawaan: semua lembar mengikuti tagging di peta. opsi.lurus = tata letak rapi lama (jalur lurus, tanpa peta) satu lembar.
+export async function svgUntukFile(p0, opsi = {}) {
+  if (!opsi.lurus) { const r = await lembarUntukFile(p0); return { ...r, markup: r.markups[0], sk: { H: r.H } } }
+  const sk = buatSkemaLurus(p0)
+  const markup = await isiAset(renderToStaticMarkup(createElement(GambarSvg, { p: p0, sk, untukFile: true })))
+  return { markups: [markup], markup, sk, H: sk.H, jumlah: 1 }
+}
+
+// Gambar skematik sebagai daftar PNG data-URL, satu per lembar. Dibuat dari data project, jadi tidak perlu halaman Gambar sedang dibuka.
+export async function gambarPngSemua(p, skala = 2) {
+  const { markups, H } = await svgUntukFile(p), hasil = []
+  for (const s of markups) {
+    const img = new Image()
+    await new Promise((ok, gagal) => { img.onload = ok; img.onerror = () => gagal(new Error('Gagal membuat gambar')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) })
+    const c = document.createElement('canvas'); c.width = W * skala; c.height = H * skala
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height)
+    hasil.push(c.toDataURL('image/png'))
+  }
+  return hasil
+}
+export const gambarPng = async (p, skala = 2) => (await gambarPngSemua(p, skala))[0]
+
+// Cetak semua lembar: setiap lembar satu halaman A4 landscape. Dibuka di jendela baru supaya hanya gambar yang tercetak.
+export async function cetakGambar(p) {
+  const w = window.open('', '_blank'); if (!w) throw new Error('Jendela cetak diblokir browser')
+  w.document.write('<!doctype html><title>Mencetak…</title><p style="font:14px sans-serif">Menyiapkan gambar…</p>')
+  try {
+    const { markups } = await svgUntukFile(p)
+    const css = '@page{size:A4 landscape;margin:6mm}html,body{margin:0;background:#fff}.h{page-break-after:always;break-after:page;height:198mm;display:flex;align-items:center;justify-content:center}.h:last-child{page-break-after:auto;break-after:auto}.h svg{width:100%;height:100%}'
+    w.document.open(); w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Gambar ${p.nomor || ''}</title><style>${css}</style></head><body>${markups.map((m) => `<div class="h">${m.replace(/ width="[\d.]+" height="[\d.]+"/, '')}</div>`).join('')}</body></html>`); w.document.close()
+    w.focus(); setTimeout(() => w.print(), 400)
+  } catch (e) { w.close(); throw e }
 }
 
 // Foto lokasi project -> data URL JPEG (maks. 1400 px) beserta ukurannya; foto yang tidak bisa dibaca dilewati.

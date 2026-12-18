@@ -1,6 +1,7 @@
 import { LEGEND, Sym, C_BARU, C_EKS, C_BONGKAR } from './symbols'
 import { dashJaringan } from './jaringan'
 import { sisi } from './shared/topologi'
+import { IsiLembar } from './lembarSvg'
 import { RIGHT, PW, TABEL_BARIS, RH, BOX_W, buatSkema, SkemaIsi, ringkasPasang } from './skema'
 
 export const W = RIGHT + PW, VW = RIGHT - 10
@@ -53,11 +54,13 @@ function FotoKisi({ fotos, H }) {
   )
 }
 
-export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl, fotos }) {
-  const sk = skIn || buatSkema(p), pts = p.points, H = sk.H
+// lembar = { L, ikhtisar, jumlah, H, peta } : satu lembar (A/B/C) dari buatLembar(); peta = { href, x, y, w, h } gambar latar lembar itu
+export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile, bgUrl, fotos, lembar }) {
+  const sk = skIn || (lembar ? { H: lembar.H } : buatSkema(p)), pts = p.points, H = sk.H
   // tampilan web (bukan file): bingkai dipotong mengikuti isi gambar supaya jalur pendek tidak tampak kecil di kanvas lebar
   let vb = `0 0 ${untukFile ? W : VW} ${H}`, vx = 0, vy = 0, vw = VW // vx/vy/vw: kotak pandang; kompas dan judul koordinat ikut menempel di sudutnya
-  if (!untukFile && (sk.jalan || sk.lurus)) {
+  if (lembar) { vw = RIGHT; if (!untukFile) vb = `0 0 ${RIGHT} ${H}` } // tampilan web: hanya area gambar lembar (panel keterangan ada di samping)
+  if (!untukFile && !lembar && (sk.jalan || sk.lurus)) {
     const xs = [], ys = []
     sk.P.forEach((q) => { xs.push(q.x); ys.push(q.y) }); (sk.PB || []).forEach((q) => { xs.push(q.x); ys.push(q.y) })
     sk.box.forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxH(i)) }); (sk.boxB || []).forEach((b, i) => { xs.push(b.x, b.x + BOX_W); ys.push(b.y, b.y + sk.boxHB(i)) })
@@ -74,10 +77,11 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
   const yLeg = 52, nLeg = LEGEND.length + jalurLeg.length
   const yBP = yLeg + 16 + nLeg * LH + 20, yRow = yBP + 28, yBawah = H - 176
   const half = PW / 2
-  const first = pts[0] || (p.pointsBongkar || [])[0]
+  const first = lembar?.L.nodes?.[0]?.pt || pts[0] || (p.pointsBongkar || [])[0]
   return (
-    <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={vb} {...(untukFile ? { width: W, height: H } : { style: { width: '100%', minWidth: 640, display: 'block' } })} fontFamily="Calibri, Arial, sans-serif" onPointerMove={onMove} onPointerUp={onUp}>
+    <svg ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={vb} {...(untukFile ? { width: W, height: H } : { style: lembar ? { width: '100%', height: '100%', display: 'block' } : { width: '100%', minWidth: 640, display: 'block' } })} fontFamily="Calibri, Arial, sans-serif" onPointerMove={onMove} onPointerUp={onUp}>
               <rect width={W} height={H} fill="#fff" />
+              {!fotos && lembar?.peta && <g data-xl="Peta (latar)"><image href={lembar.peta.href} x={lembar.peta.x} y={lembar.peta.y} width={lembar.peta.w} height={lembar.peta.h} preserveAspectRatio="none" /></g>}
               {!fotos && sk.bg && bgUrl && <g data-xl="Peta offline (latar)"><image href={bgUrl} x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} preserveAspectRatio="none" /><rect x={sk.bg.x} y={sk.bg.y} width={sk.bg.w} height={sk.bg.h} fill="none" stroke="#9AA5B1" strokeWidth="0.8" /></g>}
               <rect x="3" y="3" width={RIGHT + PW - 3} height={H - 6} fill="none" stroke="#222" strokeWidth="1.5" />
               <line x1={RIGHT} y1="3" x2={RIGHT} y2={H - 3} stroke="#222" strokeWidth="1.5" />
@@ -85,11 +89,13 @@ export function GambarSvg({ p, sk: skIn, svgRef, onDown, onMove, onUp, untukFile
               {fotos && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">FOTO LOKASI</text>}
               {!fotos && first && <text x={vx + vw / 2} y={vy + 36} textAnchor="middle" fontSize="19">KOORDINAT {first.lat.toFixed(6)}, {first.lng.toFixed(6)}</text>}
 
-              {!fotos && (sk.jalan || sk.lurus) && sk.P.length > 1 && [...jalanPoly(sk.P, sk.lurus ? sk.pts.map((q, i) => ({ awal: !!q.awal || (i > 0 && !!sk.via?.[i - 1]) })) : sk.pts), ...sisi(sk.pts).filter((s) => !s.rantai).flatMap((s) => jalanPoly([sk.P[s.ai], sk.P[s.bi]], [{}, {}]))].map((pts, i) => (
+              {!fotos && !lembar && (sk.jalan || sk.lurus) && sk.P.length > 1 && [...jalanPoly(sk.P, sk.lurus ? sk.pts.map((q, i) => ({ awal: !!q.awal || (i > 0 && !!sk.via?.[i - 1]) })) : sk.pts), ...sisi(sk.pts).filter((s) => !s.rantai).flatMap((s) => jalanPoly([sk.P[s.ai], sk.P[s.bi]], [{}, {}]))].map((pts, i) => (
                 // jalan di sisi atas/kiri jalur (tiang di tepi depan jalan), ujung rata (persegi panjang), abu agak tua
                 <polygon key={i} data-xl="Jalan (latar)" points={pts.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' ')} fill="#A6A6A6" stroke="none" />
               ))}
-              {!fotos && <SkemaIsi p={p} sk={sk} onDown={onDown} />}
+              {!fotos && !lembar && <SkemaIsi p={p} sk={sk} onDown={onDown} />}
+              {!fotos && lembar && <IsiLembar L={lembar.L} ikhtisar={lembar.ikhtisar} latar={!!lembar.peta} onDown={onDown} />}
+              {!fotos && lembar && lembar.jumlah > 1 && <text data-xl="Penanda lembar" x={vw - 24} y={36} textAnchor="end" fontSize="22" fontWeight="700">LEMBAR ({lembar.L.id}) · {lembar.indeks + 1} dari {lembar.jumlah}</text>}
               {fotos && <FotoKisi fotos={fotos} H={H} />}
 
               {/* panel kanan: di luar viewBox layar, hanya ikut saat Unduh PNG / Excel */}

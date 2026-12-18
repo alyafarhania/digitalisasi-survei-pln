@@ -146,7 +146,7 @@ function Shell() {
         </div>
       )}
       {inProject && view.page !== 'peta' && <Stepper page={view.page} status={status} project={baru ? null : active} go={go} onHome={keDaftar} />}
-      <div className={`rbody ${view.page === 'rab' || view.page === 'peta' ? 'wide' : ''} ${view.page === 'peta' ? 'peta' : ''}`}>
+      <div className={`rbody ${view.page === 'rab' || view.page === 'peta' ? 'wide' : ''} ${view.page === 'peta' ? 'peta' : ''} ${view.page === 'gambar' ? 'gambar' : ''}`}>
         {inProject && siap && <StepGuide page={view.page} project={baru ? null : active} onToggle={toggleGuide} />}
         <main className="rmain">
           {notfound && <Card><EmptyState icon="folder" actions={<Button onClick={() => go('project')}>Ke daftar project</Button>}>Halaman tidak ditemukan.</EmptyState></Card>}

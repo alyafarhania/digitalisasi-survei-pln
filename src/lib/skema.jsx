@@ -199,7 +199,7 @@ function LineVia({ via, x1, y1, x2, y2, ...r }) {
   return <path d={`M${x1} ${y1} L${via[0].x} ${via[0].y} L${via[1].x} ${via[1].y} L${x2} ${y2}`} fill="none" {...r} />
 }
 // Penyeberangan pada layout lurus: batang pendek tegak lurus jalur (tidak menabrak kotak atribut)
-function CrossLurus({ c, pos }) {
+export function CrossLurus({ c, pos }) {
   const nama = (c.label || c.type || '').toString(), warna = c.type === 'Sungai' ? '#9fd4ee' : '#a6a6a6'
   if (c.type === 'SUTT') {
     return (

@@ -89,7 +89,7 @@ function gambarJalan(g, jalan, z, x0, y0, k, W) {
 // Rakit gambar latar. Mengembalikan { blob, w, h } atau null bila tile tidak bisa dimuat (offline & belum tersimpan).
 export async function rakitGambar(rc) {
   const LY = LAYERS.peta, z = rc.z, n = 2 ** z
-  const { dLat, dLng } = batas(rc.center, rc.widthM, ASPEK * 1000, 1000)
+  const { dLat, dLng } = batas(rc.center, rc.widthM, (rc.aspek || ASPEK) * 1000, 1000)
   const x0 = gx(rc.center.lng - dLng, z), x1 = gx(rc.center.lng + dLng, z), y0 = gy(rc.center.lat + dLat, z), y1 = gy(rc.center.lat - dLat, z)
   const sw = x1 - x0, sh = y1 - y0
   const k = Math.max(1, PX_TARGET / sw) // perbesar bila zoom sudah mentok (gambar jadi lebih halus, bukan lebih rinci)
@@ -127,4 +127,11 @@ export async function pastikanPetaOtomatis(p) {
   const id = 'auto-' + crypto.randomUUID()
   await petaPut(id, hasil.blob)
   return { project: { ...p, petaOtomatis: { id, name: 'Peta otomatis', w: hasil.w, h: hasil.h, widthM: rc.widthM, center: rc.center, sig: rc.sig, aktif: true } }, berubah: true }
+}
+
+// Rencana gambar latar untuk satu lembar (jendela = { center, widthM, aspek } dari buatLembar): zoom dipilih agar mosaik ±PX_TARGET piksel.
+export function rencanaJendela(j) {
+  const cos = Math.cos(rad(j.center.lat)), pxPerM = (z) => (256 * 2 ** z) / (KELILING * cos)
+  let z = Z_MAKS; while (z > 3 && j.widthM * pxPerM(z - 1) >= PX_TARGET) z--
+  return { center: j.center, widthM: j.widthM, aspek: j.aspek, z }
 }

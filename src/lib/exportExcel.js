@@ -41,10 +41,11 @@ export async function exportExcel(p, opsi = {}) {
   // ===== GAMBAR: lembar gambar (area gambar + panel keterangan) sebagai bentuk Excel yang bisa diedit =====
   let conv = null, halaman = 1; const ids = []
   try {
-    const { markup, sk } = await svgUntukFile(p, { lurus: opsi.lurus === true }) // default: sama persis dengan gambar di web (latar peta jalan + posisi titik sebenarnya)
+    const { markups, sk } = await svgUntukFile(p, { lurus: opsi.lurus === true }) // default: sama dengan gambar di web — semua lembar (A, B, C…) dengan peta latar
     const foto = await svgFotoUntukFile(p, sk).catch(() => []) // lembar foto lokasi di bawah gambar tagging (template sama)
-    conv = svgToDrawing(foto.length ? gabungLembar([markup, ...foto], sk.H) : markup)
-    halaman = 1 + foto.length
+    const semua = [...markups, ...foto]
+    conv = svgToDrawing(semua.length > 1 ? gabungLembar(semua, sk.H) : semua[0])
+    halaman = semua.length
     const lebar = Math.ceil(conv.lebar / 64), nRow = Math.ceil(conv.tinggi / 20) + 1
     for (const im of conv.images) {
       const id = wb.addImage({ buffer: Uint8Array.from(atob(im.base64), (c) => c.charCodeAt(0)), extension: im.ext }); ids.push(id)
